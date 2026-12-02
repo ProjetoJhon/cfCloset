@@ -69,12 +69,12 @@ const rows = [
   },
   {
     slug: "tenis-cano-baixo-branco-cinza",
-    name: "Tênis Cano Baixo Branco e Cinza",
+    name: "Tênis Nike Dunk Low Branco e Cinza",
     description:
-      "Tênis de cano baixo em material sintético, solado em borracha e entressola amortecida. Modelagem unissex, conforto para o dia inteiro.",
-    brand: "CF Closet",
+      "Nike Dunk Low em couro sintético branco com sobreposições cinza-claro (Grey Fog). Solado em borracha, entressola amortecida e cano baixo. Numeração unissex, conforto para o dia inteiro.",
+    brand: "Nike",
     category: "calcados",
-    audience: "unissex",
+    audience: "feminino",
     priceCents: 24900,
     compareAtCents: 29900,
     stock: 11,
@@ -88,10 +88,10 @@ const rows = [
   },
   {
     slug: "kit-tenis-rosa-bolsa-estruturada",
-    name: "Kit Tênis Rosa + Bolsa Estruturada",
+    name: "Tênis Nike Dunk Low Rosa + Bolsa Estruturada",
     description:
-      "Conjunto de tênis em camurça rosa e off-white com bolsa estruturada envernizada no mesmo tom. Vendido como kit — duas peças que já saem combinando.",
-    brand: "CF Closet",
+      "Kit com Nike Dunk Low em camurça rosa e off-white, acompanhado de bolsa estruturada envernizada no mesmo tom. Duas peças que já saem combinando.",
+    brand: "Nike",
     category: "calcados",
     audience: "feminino",
     priceCents: 39900,
@@ -107,10 +107,10 @@ const rows = [
   },
   {
     slug: "tenis-dunk-low-branco-bege",
-    name: "Tênis Dunk Low Branco e Bege",
+    name: "Tênis Nike Dunk Low Branco e Bege",
     description:
-      "Tênis de cano baixo com painéis em lona e couro sintético, nas cores branco e bege claro. Acompanha caixa original. Numeração feminina.",
-    brand: "CF Closet",
+      "Nike Dunk Low com painéis em lona e couro sintético, nas cores branco e bege claro (Pale Ivory). Cano baixo, solado em borracha e caixa original. Numeração feminina.",
+    brand: "Nike",
     category: "calcados",
     audience: "feminino",
     priceCents: 45900,
@@ -241,16 +241,18 @@ const rows = [
 ];
 
 async function main() {
-  let created = 0;
+  let synced = 0;
   for (const row of rows) {
-    const inserted = await db
+    await db
       .insert(products)
       .values(row)
-      .onConflictDoNothing({ target: products.slug })
-      .returning();
-    if (inserted.length > 0) created++;
+      .onConflictDoUpdate({
+        target: products.slug,
+        set: { ...row, updatedAt: new Date() },
+      });
+    synced++;
   }
-  console.log(`[seed] ${created} produto(s) criado(s), ${rows.length - created} já existiam.`);
+  console.log(`[seed] ${synced} produto(s) sincronizado(s) com o catálogo do perfil.`);
   process.exit(0);
 }
 
