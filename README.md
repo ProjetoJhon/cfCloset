@@ -2,11 +2,14 @@
 
 > Vista-se de poder e elegância.
 
-Loja virtual de roupas e calçados (feminino, masculino e infantil) com catálogo,
-busca, carrinho, checkout e painel administrativo para produtos, pedidos e usuários.
+Loja virtual de moda feminina — roupas e calçados — com catálogo, busca, carrinho,
+checkout e painel administrativo para produtos, pedidos e usuários. O conteúdo da
+marca (posicionamento, categorias e fotos do catálogo) segue o perfil oficial.
 
 - Instagram: [@use.cfcloset_](https://www.instagram.com/use.cfcloset_)
-- E-mail: contato@cfcloset.com.br
+- Threads: [@use.cfcloset_](https://www.threads.com/@use.cfcloset_)
+- Posicionamento: **Seu estilo, sua essência. Moda que valoriza você.**
+- Pedidos também pelo Direct ou WhatsApp.
 
 ## Stack
 

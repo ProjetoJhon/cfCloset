@@ -7,13 +7,6 @@ import { Button } from "@/components/ui/button";
 import { CATEGORIES, SORT_OPTIONS, categoryBySlug, type SortValue } from "@shared/catalog";
 import { cn } from "@/lib/utils";
 
-const AUDIENCES = [
-  { value: "feminino", label: "Feminino" },
-  { value: "masculino", label: "Masculino" },
-  { value: "infantil", label: "Infantil" },
-  { value: "unissex", label: "Unissex" },
-] as const;
-
 const TYPES = [
   { value: "roupas", label: "Roupas" },
   { value: "calcados", label: "Calçados" },
@@ -24,7 +17,6 @@ export default function Category() {
   const base = categoryBySlug(params.slug ?? "");
 
   const [sort, setSort] = useState<SortValue>("recent");
-  const [audience, setAudience] = useState<string | null>(null);
   const [type, setType] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -41,15 +33,14 @@ export default function Category() {
     if (base && "audience" in base && base.audience) q.audience = base.audience as "feminino";
     if (base && "onlyNew" in base && base.onlyNew) q.onlyNew = true;
     if (base && "onlySale" in base && base.onlySale) q.onlySale = true;
-    // Filtros laterais só valem quando a categoria base não os fixa.
-    if (!q.audience && audience) q.audience = audience as "feminino";
+    // O filtro lateral de tipo só vale quando a categoria base não o fixa.
     if (!q.category && type) q.category = type as "roupas";
     return q;
-  }, [base, sort, audience, type]);
+  }, [base, sort, type]);
 
   const { data, isLoading } = trpc.catalog.list.useQuery(query);
   const title = base?.label ?? "Catálogo";
-  const activeFilters = [audience, type].filter(Boolean) as string[];
+  const activeFilters = type ? [type] : [];
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-12">
@@ -129,26 +120,6 @@ export default function Category() {
             </div>
 
             <div>
-              <h2 className="eyebrow mb-3 text-muted-foreground">Público</h2>
-              <div className="flex flex-wrap gap-2">
-                {AUDIENCES.map((a) => (
-                  <button
-                    key={a.value}
-                    onClick={() => setAudience(audience === a.value ? null : a.value)}
-                    className={cn(
-                      "border px-2.5 py-1.5 text-xs transition-colors",
-                      audience === a.value
-                        ? "border-foreground bg-foreground text-background"
-                        : "border-border hover:border-foreground",
-                    )}
-                  >
-                    {a.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
               <h2 className="eyebrow mb-3 text-muted-foreground">Tipo</h2>
               <div className="flex flex-wrap gap-2">
                 {TYPES.map((t) => (
@@ -171,7 +142,6 @@ export default function Category() {
             {activeFilters.length > 0 && (
               <button
                 onClick={() => {
-                  setAudience(null);
                   setType(null);
                 }}
                 className="flex items-center gap-1.5 text-xs text-muted-foreground underline"
@@ -203,7 +173,6 @@ export default function Category() {
                   <Button
                     variant="outline"
                     onClick={() => {
-                      setAudience(null);
                       setType(null);
                     }}
                   >

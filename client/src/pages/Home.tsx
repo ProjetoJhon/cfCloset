@@ -7,9 +7,9 @@ import { BRAND } from "@shared/catalog";
 
 const HERO = {
   image: "/products/DgIi6dwCV51.jpg",
-  eyebrow: "Coleção Verão 2027",
+  eyebrow: "Moda Feminina",
   title: "Vista-se de poder\ne elegância",
-  text: "Peças selecionadas de roupas e calçados para quem não passa despercebida. Novidades toda semana.",
+  text: "Seu estilo, sua essência. Peças selecionadas de roupas e calçados para quem não passa despercebida — novidades toda semana.",
   cta: { label: "Ver novidades", to: "/categoria/novidades" },
   cta2: { label: "Promoções", to: "/categoria/promocoes" },
 };
@@ -174,12 +174,12 @@ export default function Home() {
           <div>
             <p className="eyebrow text-accent">Sobre a CF Closet</p>
             <h2 className="mt-3 font-display text-3xl leading-tight lg:text-4xl">
-              Peças escolhidas uma a uma, não em lote
+              Moda que valoriza você
             </h2>
             <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted-foreground">
-              A CF Closet nasceu no Instagram e cresceu com quem veste. Cada peça do catálogo é
-              selecionada por caimento, tecido e acabamento — do jeans wide leg com strass ao corset
-              estruturado. Se não vestiria em nós, não entra na loja.
+              CF Closet | Moda Feminina. Vista-se de poder e elegância com peças que valorizam você
+              e traduzem seu estilo e essência. Cada item do catálogo é escolhido por caimento,
+              tecido e acabamento — do jeans wide leg com strass ao corset estruturado.
             </p>
             <div className="mt-6 grid max-w-md grid-cols-3 gap-4 border-t border-border pt-6">
               {[
@@ -214,13 +214,21 @@ export default function Home() {
           <p className="eyebrow text-accent">Instagram</p>
           <h2 className="mt-2 font-display text-2xl lg:text-3xl">Acompanhe os lançamentos</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-            Novas peças, looks completos e bastidores — tudo primeiro no {BRAND.handle}.
+            Looks que valorizam você, novidades e bastidores — tudo primeiro no {BRAND.handle}.
+            Pedidos também pelo Direct ou WhatsApp.
           </p>
-          <Button asChild variant="outline" className="mt-5">
-            <a href={BRAND.instagram} target="_blank" rel="noreferrer">
-              Seguir no Instagram
-            </a>
-          </Button>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <Button asChild variant="outline">
+              <a href={BRAND.instagram} target="_blank" rel="noreferrer">
+                Seguir no Instagram
+              </a>
+            </Button>
+            <Button asChild variant="ghost">
+              <a href={BRAND.threads} target="_blank" rel="noreferrer">
+                Ver no Threads
+              </a>
+            </Button>
+          </div>
         </div>
       </section>
     </main>

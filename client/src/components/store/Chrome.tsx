@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
-import { Menu, Search, ShoppingBag, User, X, ChevronDown, AtSign } from "lucide-react";
+import { Menu, Search, ShoppingBag, User, X, ChevronDown, AtSign, MessagesSquare } from "lucide-react";
 import { useAuth } from "@/_core/useAuth";
 import { useCart } from "@/lib/cart";
 import { BRAND, CATEGORIES } from "@shared/catalog";
@@ -11,11 +11,6 @@ const NAV = [
     { label: "Roupas", to: "/categoria/feminino-roupas" },
     { label: "Calçados", to: "/categoria/feminino-calcados" },
   ]},
-  { label: "Masculino", items: [
-    { label: "Roupas", to: "/categoria/masculino-roupas" },
-    { label: "Calçados", to: "/categoria/masculino-calcados" },
-  ]},
-  { label: "Infantil", to: "/categoria/infantil" },
   { label: "Novidades", to: "/categoria/novidades" },
   { label: "Promoções", to: "/categoria/promocoes", accent: true },
 ];
@@ -88,7 +83,7 @@ export function Header() {
               CF <span className="text-accent">Closet</span>
             </span>
             <span className="mt-0.5 hidden text-[0.5625rem] tracking-[0.22em] text-muted-foreground uppercase lg:block">
-              Moda Feminina
+              {BRAND.descriptor}
             </span>
           </Link>
 
@@ -232,6 +227,14 @@ export function Header() {
                 >
                   <AtSign className="h-4 w-4" /> {BRAND.handle}
                 </a>
+                <a
+                  href={BRAND.threads}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-2 text-sm text-muted-foreground"
+                >
+                  <MessagesSquare className="h-4 w-4" /> Threads · {BRAND.handle}
+                </a>
               </div>
             </nav>
           </div>
@@ -251,16 +254,26 @@ export function Footer() {
               CF <span className="text-accent">Closet</span>
             </span>
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted-foreground">
-              {BRAND.tagline}. Peças selecionadas de roupas e calçados, com envio para todo o Brasil.
+              {BRAND.name} | {BRAND.descriptor}. {BRAND.slogan}. {BRAND.promise}.
             </p>
-            <a
-              href={BRAND.instagram}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-4 inline-flex items-center gap-2 text-sm hover:text-accent"
-            >
-              <AtSign className="h-4 w-4" /> {BRAND.handle}
-            </a>
+            <div className="mt-4 space-y-2">
+              <a
+                href={BRAND.instagram}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-2 text-sm hover:text-accent"
+              >
+                <AtSign className="h-4 w-4" /> {BRAND.handle}
+              </a>
+              <a
+                href={BRAND.threads}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-2 text-sm hover:text-accent"
+              >
+                <MessagesSquare className="h-4 w-4" /> Threads · {BRAND.handle}
+              </a>
+            </div>
           </div>
 
           <div>
@@ -312,7 +325,7 @@ export function Footer() {
 
         <div className="mt-12 flex flex-col gap-3 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} CF Closet. Todos os direitos reservados.</p>
-          <p>CNPJ 00.000.000/0001-00 · São Paulo, SP</p>
+          <p>Pedidos pelo Instagram ou WhatsApp · {BRAND.handle}</p>
         </div>
       </div>
     </footer>

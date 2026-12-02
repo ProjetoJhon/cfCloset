@@ -1,20 +1,22 @@
 // Constantes e helpers compartilhados entre cliente e servidor.
 
+// Dados do perfil @use.cfcloset_ no Instagram/Threads.
 export const BRAND = {
   name: "CF Closet",
+  accountName: "USE CF CLOSET",
+  descriptor: "Moda Feminina",
   tagline: "Vista-se de poder e elegância",
+  slogan: "Seu estilo, sua essência",
+  promise: "Moda que valoriza você",
   instagram: "https://www.instagram.com/use.cfcloset_",
+  threads: "https://www.threads.com/@use.cfcloset_",
   handle: "@use.cfcloset_",
-  email: "contato@cfcloset.com.br",
-  whatsapp: "https://wa.me/5511999999999",
 } as const;
 
+// O perfil é de moda feminina: o catálogo não anuncia masculino nem infantil.
 export const CATEGORIES = [
   { slug: "feminino-roupas", label: "Roupas Feminino", category: "roupas", audience: "feminino" },
-  { slug: "masculino-roupas", label: "Roupas Masculino", category: "roupas", audience: "masculino" },
   { slug: "feminino-calcados", label: "Calçados Feminino", category: "calcados", audience: "feminino" },
-  { slug: "masculino-calcados", label: "Calçados Masculino", category: "calcados", audience: "masculino" },
-  { slug: "infantil", label: "Infantil", category: undefined, audience: "infantil" },
   { slug: "novidades", label: "Novidades", onlyNew: true },
   { slug: "promocoes", label: "Promoções", onlySale: true },
 ] as const;
