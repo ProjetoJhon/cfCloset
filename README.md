@@ -64,6 +64,16 @@ pnpm db:generate  # gera migration a partir do schema
 pnpm db:migrate   # aplica migrations
 ```
 
+Diagnóstico (com o banco e a API no ar):
+
+```bash
+pnpm exec tsx scripts/db-check.ts        # conexão, schema, integridade e CRUD via app db
+pnpm exec tsx scripts/api-crud-check.ts  # CRUD de produto pela API real (login master)
+```
+
+Os dois scripts limpam os registros de teste ao final e saem com código 0
+quando todas as verificações passam.
+
 ## Papéis de acesso
 
 - `user` — cliente da loja
