@@ -8,8 +8,8 @@ import { BRAND } from "@shared/catalog";
 const HERO = {
   image: "/products/DgIi6dwCV51.jpg",
   eyebrow: "Moda Feminina",
-  title: "Vista-se de poder\ne elegância",
-  text: "Seu estilo, sua essência. Peças selecionadas de roupas e calçados para quem não passa despercebida — novidades toda semana.",
+  title: "Seu estilo,\nsua essência",
+  text: "Vista-se de poder e elegância. Peças selecionadas de roupas e calçados para quem não passa despercebida — novidades toda semana.",
   cta: { label: "Ver novidades", to: "/categoria/novidades" },
   cta2: { label: "Promoções", to: "/categoria/promocoes" },
 };
