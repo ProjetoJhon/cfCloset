@@ -1,0 +1,478 @@
+// ── AGENT-OWNED: tRPC API surface ────────────────────────────────────────────
+// Camadas de acesso:
+//   publicProcedure    — catálogo, cadastro, login, webhooks de pagamento
+//   protectedProcedure — carrinho/checkout, meus pedidos, meu perfil
+//   staffProcedure     — admin e master: catálogo + todos os pedidos
+//   masterProcedure    — só master: gestão de papéis
+import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+import { router, publicProcedure, protectedProcedure } from "./_core/trpc";
+import { authProvider, registerLocalUser, AuthError, EmailTakenError } from "./_core/auth";
+import { storageCommit, storageDeleteOwned, storageListByOwner, storagePutUrl, StorageError } from "./_core/storage";
+import * as q from "./db";
+import { paymentsRouter } from "./payments-router";
+import { ensureMasterAccount } from "./bootstrap";
+import {
+  configuredProviders,
+  createMercadoPagoCheckout,
+  createStripeCheckout,
+  fetchMercadoPagoPayment,
+  fetchStripeSession,
+  shippingFor,
+} from "./services/payments";
+
+// ── níveis de acesso ────────────────────────────────────────────────────────
+
+/** admin OU master. `_core` só conhece 'admin', então o master é aceito aqui. */
+const staffProcedure = protectedProcedure.use(({ ctx, next }) => {
+  if (ctx.user.role !== "admin" && ctx.user.role !== "master") {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Acesso restrito à equipe da loja." });
+  }
+  return next({ ctx });
+});
+
+const masterProcedure = protectedProcedure.use(({ ctx, next }) => {
+  if (ctx.user.role !== "master") {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Ação exclusiva do usuário master." });
+  }
+  return next({ ctx });
+});
+
+// ── auth ────────────────────────────────────────────────────────────────────
+
+const authRouter = router({
+  me: publicProcedure.query(({ ctx }) => ctx.user),
+
+  signup: publicProcedure
+    .input(
+      z.object({
+        email: z.email(),
+        password: z.string().min(8, "A senha precisa ter ao menos 8 caracteres."),
+        name: z.string().min(2, "Informe seu nome.").optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      try {
+        const user = await registerLocalUser(
+          input.email,
+          input.password,
+          input.name ?? input.email.split("@")[0],
+        );
+        await authProvider().login(ctx.c, input.email, input.password);
+        return user;
+      } catch (e: unknown) {
+        if (e instanceof EmailTakenError) throw new TRPCError({ code: "CONFLICT", message: e.message });
+        throw e;
+      }
+    }),
+
+  login: publicProcedure
+    .input(z.object({ email: z.email(), password: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      try {
+        return await authProvider().login(ctx.c, input.email, input.password);
+      } catch (e) {
+        if (e instanceof AuthError) throw new TRPCError({ code: "UNAUTHORIZED", message: e.message });
+        throw e;
+      }
+    }),
+
+  logout: publicProcedure.mutation(async ({ ctx }) => {
+    await authProvider().logout(ctx.c);
+    return { ok: true };
+  }),
+});
+
+// ── catálogo (público) ──────────────────────────────────────────────────────
+
+const sortSchema = z.enum(["recent", "price_asc", "price_desc"]).default("recent");
+
+const catalogFilterSchema = z.object({
+  category: z.enum(["roupas", "calcados"]).optional(),
+  audience: z.enum(["feminino", "masculino", "infantil", "unissex"]).optional(),
+  onlyNew: z.boolean().optional(),
+  onlySale: z.boolean().optional(),
+  search: z.string().trim().max(80).optional(),
+  sort: sortSchema,
+  limit: z.number().int().min(1).max(120).optional(),
+  offset: z.number().int().min(0).optional(),
+});
+
+const catalogRouter = router({
+  list: publicProcedure.input(catalogFilterSchema).query(({ input }) => q.listProducts(input)),
+
+  count: publicProcedure.input(catalogFilterSchema).query(({ input }) => q.countProducts(input)),
+
+  bySlug: publicProcedure.input(z.object({ slug: z.string().min(1) })).query(async ({ input }) => {
+    const product = await q.getProductBySlug(input.slug);
+    if (!product || !product.isActive) throw new TRPCError({ code: "NOT_FOUND", message: "Produto não encontrado." });
+    const related = await q.listRelated(product, 4);
+    return { product, related };
+  }),
+
+  /** Resolve o carrinho do navegador (só ids + qty) em linhas com preço do banco.
+   *  É a ÚNICA fonte de preço usada pelo carrinho e pelo checkout. */
+  resolveCart: publicProcedure
+    .input(z.object({ items: z.array(z.object({ productId: z.uuid(), qty: z.number().int().min(1).max(20), size: z.string().max(20).optional() })).max(50) }))
+    .query(async ({ input }) => {
+      const ids = [...new Set(input.items.map((i) => i.productId))];
+      const rows = await q.getProductsByIds(ids);
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      const lines = input.items.flatMap((i) => {
+        const p = byId.get(i.productId);
+        if (!p || !p.isActive) return [];
+        return [{
+          productId: p.id,
+          slug: p.slug,
+          name: p.name,
+          brand: p.brand,
+          imageUrl: p.imageUrl,
+          size: i.size ?? "",
+          qty: i.qty,
+          unitPriceCents: p.priceCents,
+          lineTotalCents: p.priceCents * i.qty,
+          stock: p.stock,
+        }];
+      });
+      const subtotalCents = lines.reduce((s, l) => s + l.lineTotalCents, 0);
+      const shippingCents = shippingFor(subtotalCents);
+      return { lines, subtotalCents, shippingCents, totalCents: subtotalCents + shippingCents };
+    }),
+});
+
+// ── pedidos (cliente) ───────────────────────────────────────────────────────
+
+const checkoutSchema = z.object({
+  items: z
+    .array(z.object({ productId: z.uuid(), qty: z.number().int().min(1).max(20), size: z.string().max(20).optional() }))
+    .min(1, "Seu carrinho está vazio.")
+    .max(50),
+  customer: z.object({
+    name: z.string().min(2, "Informe o nome completo."),
+    email: z.email(),
+    phone: z.string().min(8, "Informe um telefone."),
+  }),
+  shipping: z.object({
+    cep: z.string().min(8, "Informe o CEP."),
+    street: z.string().min(2, "Informe a rua."),
+    number: z.string().min(1, "Informe o número."),
+    complement: z.string().optional(),
+    district: z.string().min(2, "Informe o bairro."),
+    city: z.string().min(2, "Informe a cidade."),
+    state: z.string().length(2, "Use a sigla do estado (ex: SP)."),
+  }),
+  provider: z.enum(["mercadopago", "stripe"]),
+  origin: z.string().url(),
+});
+
+const ordersRouter = router({
+  /** Cria o pedido com valores recalculados no servidor e devolve a URL do
+   *  checkout hospedado. Nada de preço vindo do cliente. */
+  checkout: protectedProcedure.input(checkoutSchema).mutation(async ({ ctx, input }) => {
+    const ids = [...new Set(input.items.map((i) => i.productId))];
+    const rows = await q.getProductsByIds(ids);
+    const byId = new Map(rows.map((r) => [r.id, r]));
+
+    const lines = input.items.flatMap((i) => {
+      const p = byId.get(i.productId);
+      if (!p || !p.isActive) return [];
+      if (p.stock < i.qty) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `Estoque insuficiente para "${p.name}". Disponível: ${p.stock}.`,
+        });
+      }
+      return [{
+        productId: p.id,
+        name: p.name,
+        brand: p.brand,
+        imageUrl: p.imageUrl,
+        size: i.size ?? "",
+        unitPriceCents: p.priceCents,
+        qty: i.qty,
+      }];
+    });
+
+    if (lines.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Nenhum item válido no carrinho." });
+
+    const subtotalCents = lines.reduce((s, l) => s + l.unitPriceCents * l.qty, 0);
+    const shippingCents = shippingFor(subtotalCents);
+    const totalCents = subtotalCents + shippingCents;
+
+    const order = await q.createOrder({
+      userId: ctx.user.id,
+      subtotalCents,
+      shippingCents,
+      totalCents,
+      customerName: input.customer.name,
+      customerEmail: input.customer.email,
+      customerPhone: input.customer.phone,
+      shipCep: input.shipping.cep,
+      shipStreet: input.shipping.street,
+      shipNumber: input.shipping.number,
+      shipComplement: input.shipping.complement ?? "",
+      shipDistrict: input.shipping.district,
+      shipCity: input.shipping.city,
+      shipState: input.shipping.state.toUpperCase(),
+      items: lines,
+    });
+
+    const base = input.origin.replace(/\/$/, "");
+    const req = {
+      orderId: order.id,
+      lines: lines.map((l) => ({ name: `${l.name}${l.size ? ` (${l.size})` : ""}`, qty: l.qty, unitPriceCents: l.unitPriceCents })),
+      shippingCents,
+      payerEmail: input.customer.email,
+      successUrl: `${base}/pedido/${order.id}?status=retorno`,
+      cancelUrl: `${base}/pedido/${order.id}?status=cancelado`,
+      notificationUrl: `${base}/api/payments/webhook/${input.provider}`,
+    };
+
+    try {
+      const result =
+        input.provider === "mercadopago"
+          ? await createMercadoPagoCheckout(req)
+          : await createStripeCheckout(req);
+      await q.attachPaymentRef(order.id, result.provider, result.ref);
+      await q.logPaymentEvent({
+        orderId: order.id,
+        provider: result.provider,
+        kind: "checkout_created",
+        externalId: result.ref,
+      });
+      return { orderId: order.id, redirectUrl: result.redirectUrl, provider: result.provider };
+    } catch (e) {
+      await q.logPaymentEvent({
+        orderId: order.id,
+        provider: input.provider,
+        kind: "error",
+        detail: e instanceof Error ? e.message.slice(0, 500) : "erro desconhecido",
+      });
+      throw new TRPCError({
+        code: "BAD_GATEWAY",
+        message:
+          "Não foi possível abrir o pagamento agora. Seu pedido foi registrado como pendente — tente novamente em instantes.",
+      });
+    }
+  }),
+
+  /** Provedores realmente configurados (chave presente no servidor). */
+  paymentMethods: publicProcedure.query(() => {
+    const list = configuredProviders();
+    return {
+      providers: list,
+      configured: list.length > 0,
+    };
+  }),
+
+  mine: protectedProcedure.query(({ ctx }) => q.listOrdersByUser(ctx.user.id)),
+
+  byId: protectedProcedure.input(z.object({ id: z.uuid() })).query(async ({ ctx, input }) => {
+    const order = await q.getOrderWithItems(input.id);
+    if (!order) throw new TRPCError({ code: "NOT_FOUND", message: "Pedido não encontrado." });
+    const isStaff = ctx.user.role === "admin" || ctx.user.role === "master";
+    if (order.userId !== ctx.user.id && !isStaff) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Este pedido não é seu." });
+    }
+    return order;
+  }),
+
+  /** Reconciliação: ao voltar do provedor, confirma o pagamento na API. Isso
+   *  cobre o caso do webhook atrasar — e nunca confia no parâmetro da URL. */
+  syncPayment: protectedProcedure.input(z.object({ id: z.uuid() })).mutation(async ({ ctx, input }) => {
+    const order = await q.getOrderWithItems(input.id);
+    if (!order) throw new TRPCError({ code: "NOT_FOUND", message: "Pedido não encontrado." });
+    if (order.userId !== ctx.user.id) throw new TRPCError({ code: "FORBIDDEN" });
+    if (order.status !== "pending" || !order.paymentRef || !order.paymentProvider) return order;
+
+    try {
+      if (order.paymentProvider === "stripe") {
+        const s = await fetchStripeSession(order.paymentRef);
+        if (s.payment_status === "paid") {
+          const paid = await q.markOrderPaid({
+            id: order.id,
+            provider: "stripe",
+            paymentRef: s.id,
+            paymentStatus: s.payment_status,
+          });
+          if (paid) await q.decrementStock(order.items.map((i) => ({ productId: i.productId, qty: i.qty })));
+        }
+      } else if (order.paymentProvider === "mercadopago") {
+        const p = await fetchMercadoPagoPayment(order.paymentRef);
+        if (p.status === "approved") {
+          const paid = await q.markOrderPaid({
+            id: order.id,
+            provider: "mercadopago",
+            paymentRef: String(p.id),
+            paymentStatus: p.status,
+          });
+          if (paid) await q.decrementStock(order.items.map((i) => ({ productId: i.productId, qty: i.qty })));
+        }
+      }
+    } catch {
+      // Falha de rede na reconciliação não é erro do usuário: o webhook ainda
+      // pode chegar. Devolve o pedido como está.
+    }
+    return (await q.getOrderWithItems(order.id)) ?? order;
+  }),
+});
+
+// ── admin: catálogo e pedidos ───────────────────────────────────────────────
+
+const productInputSchema = z.object({
+  name: z.string().min(2, "Informe o nome do produto."),
+  slug: z.string().min(2).regex(/^[a-z0-9-]+$/, "Use apenas letras minúsculas, números e hífen."),
+  description: z.string().max(4000).default(""),
+  brand: z.string().min(1).default("CF Closet"),
+  category: z.enum(["roupas", "calcados"]),
+  audience: z.enum(["feminino", "masculino", "infantil", "unissex"]),
+  priceCents: z.number().int().min(0),
+  compareAtCents: z.number().int().min(0).nullable().optional(),
+  stock: z.number().int().min(0),
+  sizes: z.array(z.string().max(10)).max(20).default([]),
+  colors: z.array(z.string().max(30)).max(20).default([]),
+  imageUrl: z.string().min(1, "Informe a imagem principal."),
+  images: z.array(z.string()).max(8).default([]),
+  isNew: z.boolean().default(false),
+  isSale: z.boolean().default(false),
+  isActive: z.boolean().default(true),
+});
+
+const adminRouter = router({
+  stats: staffProcedure.query(() => q.adminStats()),
+
+  products: staffProcedure.query(() => q.listAllProductsAdmin()),
+
+  createProduct: staffProcedure.input(productInputSchema).mutation(async ({ input }) => {
+    try {
+      return await q.createProduct({ ...input, compareAtCents: input.compareAtCents ?? null });
+    } catch (e) {
+      if (isUnique(e)) throw new TRPCError({ code: "CONFLICT", message: "Já existe um produto com esse endereço (slug)." });
+      throw e;
+    }
+  }),
+
+  updateProduct: staffProcedure
+    .input(productInputSchema.partial().extend({ id: z.uuid() }))
+    .mutation(async ({ input }) => {
+      const { id, ...rest } = input;
+      try {
+        const row = await q.updateProduct(id, rest);
+        if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Produto não encontrado." });
+        return row;
+      } catch (e) {
+        if (isUnique(e)) throw new TRPCError({ code: "CONFLICT", message: "Já existe um produto com esse endereço (slug)." });
+        throw e;
+      }
+    }),
+
+  deleteProduct: staffProcedure.input(z.object({ id: z.uuid() })).mutation(async ({ input }) => {
+    const row = await q.deleteProduct(input.id);
+    if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Produto não encontrado." });
+    return { ok: true };
+  }),
+
+  orders: staffProcedure.query(() => q.listAllOrders()),
+
+  setOrderStatus: staffProcedure
+    .input(z.object({ id: z.uuid(), status: z.enum(["pending", "paid", "shipped", "delivered", "cancelled", "refunded"]) }))
+    .mutation(async ({ input }) => {
+      const row = await q.setOrderStatus(input.id, input.status);
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Pedido não encontrado." });
+      return row;
+    }),
+
+  users: masterProcedure.query(() => q.listUsers()),
+
+  setUserRole: masterProcedure
+    .input(z.object({ id: z.uuid(), role: z.enum(["user", "admin", "master"]) }))
+    .mutation(async ({ ctx, input }) => {
+      if (input.id === ctx.user.id) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Você não pode alterar o seu próprio papel." });
+      }
+      const row = await q.setUserRole(input.id, input.role);
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Usuário não encontrado." });
+      return { ok: true };
+    }),
+});
+
+function isUnique(e: unknown): boolean {
+  const seen = new Set<unknown>();
+  for (let err: unknown = e; err && typeof err === "object" && !seen.has(err); ) {
+    seen.add(err);
+    const { code, message, cause } = err as Record<string, unknown>;
+    if (String(code) === "23505") return true;
+    if (typeof message === "string" && /duplicate key value/i.test(message)) return true;
+    err = cause;
+  }
+  return false;
+}
+
+// ── arquivos (upload de imagem de produto) ──────────────────────────────────
+
+const filesRouter = router({
+  uploadUrl: staffProcedure
+    .input(z.object({ name: z.string().min(1), contentType: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const key = `${crypto.randomUUID()}-${sanitizeBasename(input.name)}`;
+      try {
+        const { uploadUrl, publicPath } = await storagePutUrl(key, input.contentType, { ownerId: ctx.user.id });
+        return { key, uploadUrl, publicPath };
+      } catch (e) {
+        if (e instanceof StorageError && e.code === "failed") {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Formato de imagem não aceito. Use JPG, PNG, WEBP ou AVIF." });
+        }
+        throw e;
+      }
+    }),
+
+  commit: staffProcedure
+    .input(z.object({ key: z.string().min(1), name: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      try {
+        return await storageCommit(input.key, { ownerId: ctx.user.id, name: input.name });
+      } catch (e) {
+        if (e instanceof StorageError && e.code === "not_found") {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Upload não encontrado — o envio terminou?" });
+        }
+        throw e;
+      }
+    }),
+
+  list: staffProcedure.query(({ ctx }) => storageListByOwner(ctx.user.id)),
+
+  remove: staffProcedure.input(z.object({ key: z.string().min(1) })).mutation(async ({ ctx, input }) => {
+    try {
+      return await storageDeleteOwned(ctx.user.id, input.key);
+    } catch (e) {
+      if (e instanceof StorageError && e.code === "forbidden") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Chave inválida." });
+      }
+      throw e;
+    }
+  }),
+});
+
+export function sanitizeBasename(name: string): string {
+  const last = name.split(/[/\\]/).pop() ?? "";
+  const dot = last.lastIndexOf(".");
+  const rawStem = dot > 0 ? last.slice(0, dot) : last;
+  const rawExt = dot > 0 ? last.slice(dot + 1) : "";
+  const stem = rawStem.replace(/[^A-Za-z0-9._-]/g, "").replace(/^\.+/, "") || "upload";
+  const ext = rawExt.replace(/[^A-Za-z0-9]/g, "").slice(0, 10);
+  return ext ? `${stem}.${ext}` : stem;
+}
+
+// Cria/promove a conta master no boot (idempotente, silencioso sem env).
+ensureMasterAccount();
+
+export const appRouter = router({
+  auth: authRouter,
+  catalog: catalogRouter,
+  orders: ordersRouter,
+  admin: adminRouter,
+  files: filesRouter,
+  payments: paymentsRouter,
+});
+
+export type AppRouter = typeof appRouter;

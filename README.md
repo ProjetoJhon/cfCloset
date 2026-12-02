@@ -1,0 +1,77 @@
+# CF Closet
+
+> Vista-se de poder e elegância.
+
+Loja virtual de roupas e calçados (feminino, masculino e infantil) com catálogo,
+busca, carrinho, checkout e painel administrativo para produtos, pedidos e usuários.
+
+- Instagram: [@use.cfcloset_](https://www.instagram.com/use.cfcloset_)
+- E-mail: contato@cfcloset.com.br
+
+## Stack
+
+- **Frontend:** React 19 + Vite + Tailwind CSS v4 + shadcn/ui + wouter
+- **API:** tRPC + superjson + zod sobre Hono
+- **Banco:** PostgreSQL com Drizzle ORM
+- **Autenticação:** sessão em cookie com jose + bcryptjs
+- **Testes:** Vitest
+
+## Estrutura
+
+```
+client/src/pages,components   Interface da loja e do painel admin
+client/src/App.tsx            Rotas (wouter)
+server/routers.ts             Procedimentos tRPC
+server/db.ts                  Consultas Drizzle
+server/services/              Integrações externas (ex.: pagamentos)
+drizzle/schema.ts             Tabelas do banco
+drizzle/migrations/           Migrations versionadas
+shared/                       Constantes e tipos compartilhados
+```
+
+## Como rodar
+
+Pré-requisitos: Node.js 20.19+ e pnpm.
+
+```bash
+pnpm install
+cp .env.example .env   # se existir; caso contrário, crie o .env
+pnpm dev
+```
+
+O `.env` precisa das variáveis de plataforma:
+
+| Variável | Descrição |
+| --- | --- |
+| `DATABASE_URL` | String de conexão do PostgreSQL |
+| `JWT_SECRET` | Segredo usado para assinar a sessão |
+| `AUTH_PROVIDER` | `local` (contas com e-mail/senha) ou `none` |
+| `DB_DRIVER` | `tcp` (padrão) ou `http` (Neon serverless) |
+| `PORT` / `API_PORT` | Portas do Vite (3000) e da API (3001) |
+
+Scripts:
+
+```bash
+pnpm dev          # Vite + API em modo desenvolvimento
+pnpm build        # build do cliente e do servidor
+pnpm start        # roda o build de produção
+pnpm test         # Vitest
+pnpm typecheck    # tsc --noEmit
+pnpm db:generate  # gera migration a partir do schema
+pnpm db:migrate   # aplica migrations
+```
+
+## Papéis de acesso
+
+- `user` — cliente da loja
+- `admin` — catálogo e pedidos
+- `master` — tudo, incluindo alterar o papel de outras contas
+
+## Deploy
+
+O projeto inclui `Dockerfile` e `.dockerignore` para rodar o build de produção em
+um único processo Hono, que serve a SPA e a API na mesma origem.
+
+---
+
+© CF Closet. Todos os direitos reservados.
