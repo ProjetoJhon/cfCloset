@@ -1,8 +1,8 @@
 import type { Context } from "hono";
 import { and, count, desc, eq, isNull, type SQL } from "drizzle-orm";
-import { env } from "./env";
-import { db } from "./db";
-import { files } from "../../drizzle/schema";
+import { env } from "./env.js";
+import { db } from "./db.js";
+import { files } from "../../drizzle/schema.js";
 
 // Scoped file storage client (DESIGN §5.6). The app NEVER holds raw S3 creds —
 // it holds one durable scoped credential (APP_STORAGE_TOKEN) and asks the

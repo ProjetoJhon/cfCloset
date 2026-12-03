@@ -1,6 +1,6 @@
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
-import type { AppContext } from "./context";
+import type { AppContext } from "./context.js";
 
 /** All a client ever learns about an unhandled server failure. */
 export const OPAQUE_SERVER_ERROR = "Something went wrong. Please try again.";

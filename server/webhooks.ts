@@ -8,13 +8,13 @@
 // O status final SEMPRE vem da consulta à API do provedor. O corpo só diz
 // "olhe este pagamento".
 import { Hono } from "hono";
-import * as q from "./db";
+import * as q from "./db.js";
 import {
   fetchMercadoPagoPayment,
   fetchStripeSession,
   verifyMercadoPagoSignature,
   verifyStripeSignature,
-} from "./services/payments";
+} from "./services/payments.js";
 
 export const paymentsWebhook = new Hono();
 

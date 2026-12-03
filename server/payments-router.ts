@@ -14,13 +14,13 @@
 //   3. Em ambos, a transição pending → paid tem guarda no SQL, então webhooks
 //      duplicados ou concorrentes não baixam estoque duas vezes.
 import { z } from "zod";
-import { router, publicProcedure } from "./_core/trpc";
-import * as q from "./db";
+import { router, publicProcedure } from "./_core/trpc.js";
+import * as q from "./db.js";
 import {
   fetchMercadoPagoPayment,
   fetchStripeSession,
   verifyMercadoPagoSignature,
-} from "./services/payments";
+} from "./services/payments.js";
 
 async function settle(input: {
   orderId: string;

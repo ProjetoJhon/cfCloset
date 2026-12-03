@@ -46,8 +46,8 @@ let appPromise: Promise<Hono> | null = null;
 async function getApp(): Promise<Hono> {
   appPromise ??= (async () => {
     const [{ createApiApp }, { ensureMasterAccount }] = await Promise.all([
-      import("../server/app"),
-      import("../server/bootstrap"),
+      import("../server/app.js"),
+      import("../server/bootstrap.js"),
     ]);
     await ensureMasterAccount();
     return createApiApp();

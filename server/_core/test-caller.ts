@@ -14,8 +14,8 @@
 // against. ./_core/trpc is left real here too: it only imports @trpc/server +
 // superjson + a TYPE from ./context (erased at build time), so it has no
 // runtime dependency on env/db and needs no mock.
-import { appRouter } from "../routers";
-import type { AppContext } from "./context";
+import { appRouter } from "../routers.js";
+import type { AppContext } from "./context.js";
 
 export function makeCaller(overrides: Partial<AppContext> = {}) {
   const base = {

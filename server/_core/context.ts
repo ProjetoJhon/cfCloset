@@ -1,6 +1,6 @@
 import type { Context as HonoContext } from "hono";
-import { db } from "./db";
-import { authProvider } from "./auth";
+import { db } from "./db.js";
+import { authProvider } from "./auth.js";
 
 // tRPC request context. Carries the Hono context (for cookie writes in auth
 // mutations), the db handle, and the resolved user (null if anonymous).

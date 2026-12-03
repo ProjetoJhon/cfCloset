@@ -4,17 +4,17 @@ import { SignJWT, jwtVerify } from "jose";
 import { compare, hash as bcryptHash } from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-import { db } from "./db";
-import { isUniqueViolation } from "./db-errors";
-import { users } from "../../drizzle/schema";
-import { env } from "./env";
-import { sessionCookieName, type UserRole } from "../../shared/constants";
-import type { SessionUser } from "../../shared/types";
+import { db } from "./db.js";
+import { isUniqueViolation } from "./db-errors.js";
+import { users } from "../../drizzle/schema.js";
+import { env } from "./env.js";
+import { sessionCookieName, type UserRole } from "../../shared/constants.js";
+import type { SessionUser } from "../../shared/types.js";
 import {
   requestIsSecure,
   sessionCookieClearOptions,
   sessionCookieOptions,
-} from "./session-cookie";
+} from "./session-cookie.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // AuthProvider abstraction (DESIGN §5.1). Business code depends only on the

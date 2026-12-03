@@ -3,7 +3,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { env } from "./env";
+import { env } from "./env.js";
 
 // The ONE place the runtime touches the filesystem (DESIGN §5.1). In prod the
 // single Hono process serves the built SPA from dist/public + an index.html

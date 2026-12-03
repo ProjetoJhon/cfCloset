@@ -30,8 +30,8 @@ export function ensureMasterAccount(): Promise<void> {
       const [{ eq }, { hash, compare }, { db }, { users }] = await Promise.all([
         import("drizzle-orm"),
         import("bcryptjs"),
-        import("./_core/db"),
-        import("../drizzle/schema"),
+        import("./_core/db.js"),
+        import("../drizzle/schema.js"),
       ]);
 
       const [existing] = await db.select().from(users).where(eq(users.email, email)).limit(1);

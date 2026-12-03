@@ -6,13 +6,13 @@
 //   masterProcedure    — só master: gestão de papéis
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { router, publicProcedure, protectedProcedure } from "./_core/trpc";
-import { authProvider, registerLocalUser, AuthError, EmailTakenError } from "./_core/auth";
-import { storageCommit, storageDeleteOwned, storageListByOwner, storagePutUrl, StorageError } from "./_core/storage";
-import * as q from "./db";
-import type { NewOrderItem, Product } from "./db";
-import { paymentsRouter } from "./payments-router";
-import { ensureMasterAccount } from "./bootstrap";
+import { router, publicProcedure, protectedProcedure } from "./_core/trpc.js";
+import { authProvider, registerLocalUser, AuthError, EmailTakenError } from "./_core/auth.js";
+import { storageCommit, storageDeleteOwned, storageListByOwner, storagePutUrl, StorageError } from "./_core/storage.js";
+import * as q from "./db.js";
+import type { NewOrderItem, Product } from "./db.js";
+import { paymentsRouter } from "./payments-router.js";
+import { ensureMasterAccount } from "./bootstrap.js";
 import {
   configuredProviders,
   createMercadoPagoCheckout,
@@ -20,7 +20,7 @@ import {
   findMercadoPagoPaymentByExternalReference,
   fetchStripeSession,
   shippingFor,
-} from "./services/payments";
+} from "./services/payments.js";
 
 // ── níveis de acesso ────────────────────────────────────────────────────────
 

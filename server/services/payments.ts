@@ -16,7 +16,7 @@
 //  5. A transição pending → paid é feita com guarda no SQL, então dois webhooks
 //     simultâneos não baixam estoque duas vezes.
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { outboundFetch } from "../_core/fetch";
+import { outboundFetch } from "../_core/fetch.js";
 
 /** Lê segredos em tempo de chamada (sem importar `_core/env` no topo nem usar
  *  `createRequire`, mantendo compatibilidade tanto com testes unitários sem

@@ -3,8 +3,8 @@
 // quando quem chama é um cliente (o router decide o escopo e passa o userId).
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
-import { atomic, db } from "./_core/db";
-import { orderItems, orders, paymentEvents, products, users } from "../drizzle/schema";
+import { atomic, db } from "./_core/db.js";
+import { orderItems, orders, paymentEvents, products, users } from "../drizzle/schema.js";
 
 export type Product = typeof products.$inferSelect;
 export type Order = typeof orders.$inferSelect;

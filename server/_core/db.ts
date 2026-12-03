@@ -3,8 +3,8 @@ import { drizzle as drizzleHttp, type NeonHttpDatabase } from "drizzle-orm/neon-
 import { drizzle as drizzleTcp } from "drizzle-orm/node-postgres";
 import type { BatchItem, BatchResponse } from "drizzle-orm/batch";
 import pg from "pg";
-import * as schema from "../../drizzle/schema";
-import { env } from "./env";
+import * as schema from "../../drizzle/schema.js";
+import { env } from "./env.js";
 
 // DB driver is selectable via DB_DRIVER (DESIGN §5.1: the template stays
 // DB-vendor-agnostic — it only ever sees DATABASE_URL + DB_DRIVER, never the
@@ -106,4 +106,4 @@ export type DB = AppDB;
 // Re-exported so business code has ONE db import site. Read db-errors.ts before
 // catching a write failure: Drizzle hides the driver's error (and its SQLSTATE)
 // behind a wrapper whose message is the query plus its bound params.
-export { isUniqueViolation } from "./db-errors";
+export { isUniqueViolation } from "./db-errors.js";

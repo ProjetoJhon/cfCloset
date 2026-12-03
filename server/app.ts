@@ -1,12 +1,12 @@
 import { Hono } from "hono";
 import { trpcServer } from "@hono/trpc-server";
 import { sql } from "drizzle-orm";
-import { appRouter } from "./routers";
-import { paymentsWebhook } from "./webhooks";
-import { createContext } from "./_core/context";
-import { db } from "./_core/db";
-import { serveAppStorage } from "./_core/storage";
-import { getJob } from "./_core/jobs";
+import { appRouter } from "./routers.js";
+import { paymentsWebhook } from "./webhooks.js";
+import { createContext } from "./_core/context.js";
+import { db } from "./_core/db.js";
+import { serveAppStorage } from "./_core/storage.js";
+import { getJob } from "./_core/jobs.js";
 
 /** Remove credenciais de uma mensagem de erro antes de devolvê-la ao cliente. */
 function redactDbError(error: unknown): string {
