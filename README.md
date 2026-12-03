@@ -94,7 +94,7 @@ local (PGlite) **não** é acessível de lá: configure um PostgreSQL gerenciado
 | Variável | Obrigatória | Observação |
 | --- | --- | --- |
 | `DATABASE_URL` | sim* | *Aceita também `POSTGRES_URL` (nome usado pela Vercel Postgres/Neon). |
-| `JWT_SECRET` | sim | String aleatória longa; sem ela o handler nem inicia. |
+| `JWT_SECRET` | sim | String aleatória longa. Sem ela o catálogo ainda abre, mas login/cadastro falham. |
 | `DB_DRIVER` | não | `http` para Neon; em branco detecta `*.neon.tech` automaticamente. |
 | `APP_URL` | recomendada | Ex.: `https://cf-closet.vercel.app`; usada nos retornos do checkout. |
 | `MASTER_EMAIL` / `MASTER_PASSWORD` | não | Criam/sincronizam a conta master no boot. |

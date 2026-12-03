@@ -32,7 +32,15 @@ export interface AuthProvider {
 }
 
 const COOKIE = sessionCookieName(env.appSlug);
-const secretKey = new TextEncoder().encode(env.jwtSecret);
+
+// Resolved on first use, not at module load: a deployment that is missing
+// JWT_SECRET must still serve the public catalog. Only session operations need
+// the key, and they fail loudly when it is absent.
+let cachedSecretKey: Uint8Array | null = null;
+function secretKey(): Uint8Array {
+  cachedSecretKey ??= new TextEncoder().encode(env.jwtSecret);
+  return cachedSecretKey;
+}
 
 function toSessionUser(row: typeof users.$inferSelect): SessionUser {
   // password_hash is intentionally dropped here — never leaves the auth layer.
@@ -44,7 +52,7 @@ class LocalAuthProvider implements AuthProvider {
     const token = getCookie(c, COOKIE);
     if (!token) return null;
     try {
-      const { payload } = await jwtVerify(token, secretKey);
+      const { payload } = await jwtVerify(token, secretKey());
       const userId = payload.sub;
       if (!userId) return null;
       const [row] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
@@ -76,7 +84,7 @@ class LocalAuthProvider implements AuthProvider {
       .setSubject(userId)
       .setIssuedAt()
       .setExpirationTime("30d")
-      .sign(secretKey);
+      .sign(secretKey());
     setCookie(c, COOKIE, token, sessionCookieOptions(env.isProd || requestIsSecure(c)));
   }
 }

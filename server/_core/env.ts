@@ -89,7 +89,12 @@ export const env = {
   // `|| 5` also catches a non-numeric value: `Number("八")` is NaN, and a pool
   // built with max: NaN is a subtle production fault rather than a startup error.
   dbPoolMax: Math.max(1, Number(process.env.DB_POOL_MAX) || 5),
-  jwtSecret: required("JWT_SECRET"),
+  // Lido sob demanda: um deploy sem JWT_SECRET ainda consegue servir o catálogo
+  // público. Só as operações de sessão (login/getSession) falham, com uma
+  // mensagem que diz exatamente qual variável falta.
+  get jwtSecret(): string {
+    return required("JWT_SECRET");
+  },
   // The default MUST stay "local": apps created before the none mode existed
   // have no AUTH_PROVIDER in their .env and must keep email/password accounts.
   authProvider: (process.env.AUTH_PROVIDER ?? "local") as "none" | "local" | "sso",
