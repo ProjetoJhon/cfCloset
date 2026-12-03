@@ -100,15 +100,21 @@ local (PGlite) **não** é acessível de lá: configure um PostgreSQL gerenciado
 | `MASTER_EMAIL` / `MASTER_PASSWORD` | não | Criam/sincronizam a conta master no boot. |
 | `MERCADOPAGO_*` / `STRIPE_*` | não | Sem elas o checkout mostra “Pagamento não configurado”. |
 
-Depois de configurar, rode as migrations contra o banco de produção:
+O `buildCommand` do `vercel.json` aplica as migrations (`pnpm db:migrate`) e
+popula o catálogo na primeira publicação (`tsx scripts/seed.ts --if-empty`) antes
+de gerar a SPA. Deploys seguintes não sobrescrevem preço/estoque editados no
+painel — o seed só roda com a tabela `products` vazia.
+
+Para rodar manualmente contra o banco de produção:
 
 ```bash
 DATABASE_URL="postgresql://.../db" pnpm db:migrate
+DATABASE_URL="postgresql://.../db" pnpm exec tsx scripts/seed.ts --if-empty
 ```
 
-Verificação: `GET /api/health/db` responde `{ ok: true, db: "up" }` quando o
-banco está acessível e o schema está aplicado; `GET /api/health` também informa
-quais variáveis de ambiente estão ausentes, sem derrubar o processo.
+Verificação: `GET /api/health` informa, sem derrubar a função, quais variáveis
+estão ausentes, o driver em uso, as tabelas do schema, a contagem de produtos e
+o commit publicado. `GET /api/health/db` faz um `select 1` pelo app principal.
 
 ---
 

@@ -1,7 +1,4 @@
-import { createApiApp } from "../server/app";
-import { ensureMasterAccount } from "../server/bootstrap";
-
-const app = createApiApp();
+import type { Hono } from "hono";
 
 /**
  * Restaura o pathname original quando a requisição chega via rewrite da Vercel
@@ -32,17 +29,49 @@ export function restoreRequestUrl(request: Request): Request {
   } as RequestInit);
 }
 
+/** Remove credenciais de uma mensagem antes de devolvê-la ao cliente. */
+function redact(message: string): string {
+  return message
+    .replace(/postgres(ql)?:\/\/[^\s"']+/gi, "postgres://***")
+    .replace(/(password|secret|token)=\S+/gi, "$1=***")
+    .slice(0, 300);
+}
+
+// O app é importado sob demanda. Antes, um import estático fazia qualquer erro
+// de carregamento (variável ausente, dependência faltando) virar o 500 opaco
+// FUNCTION_INVOCATION_FAILED da Vercel, sem dizer o que aconteceu. Agora o erro
+// é capturado e devolvido em JSON, com a credencial removida.
+let appPromise: Promise<Hono> | null = null;
+
+async function getApp(): Promise<Hono> {
+  appPromise ??= (async () => {
+    const [{ createApiApp }, { ensureMasterAccount }] = await Promise.all([
+      import("../server/app"),
+      import("../server/bootstrap"),
+    ]);
+    await ensureMasterAccount();
+    return createApiApp();
+  })().catch((error) => {
+    appPromise = null; // permite nova tentativa na próxima invocação
+    throw error;
+  });
+  return appPromise;
+}
+
 export default {
   async fetch(request: Request): Promise<Response> {
     try {
-      await ensureMasterAccount();
+      const app = await getApp();
       return await app.fetch(restoreRequestUrl(request));
     } catch (error) {
-      // Never let a raw exception become Vercel's opaque FUNCTION_INVOCATION_FAILED
-      // without a server-side log line we can correlate.
+      const name = error instanceof Error ? error.name : "Error";
+      const message = error instanceof Error ? error.message : String(error);
       // eslint-disable-next-line no-console
       console.error("[api] unhandled request error", error);
-      return Response.json({ error: "internal_error" }, { status: 500 });
+      return Response.json(
+        { error: "internal_error", name, detail: redact(message) },
+        { status: 500 },
+      );
     }
   },
 };

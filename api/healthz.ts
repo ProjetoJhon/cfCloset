@@ -28,7 +28,12 @@ function redact(message: string): string {
   return message.replace(/postgres(ql)?:\/\/[^\s]+/gi, "postgres://***").slice(0, 300);
 }
 
-async function listTables(url: string, driver: "http" | "tcp"): Promise<string[]> {
+interface Inspection {
+  tables: string[];
+  products: number | null;
+}
+
+async function inspect(url: string, driver: "http" | "tcp"): Promise<Inspection> {
   if (driver === "http") {
     const { neon } = await import("@neondatabase/serverless");
     const sql = neon(url);
@@ -37,7 +42,13 @@ async function listTables(url: string, driver: "http" | "tcp"): Promise<string[]
       from information_schema.tables
       where table_schema = 'public'
     `) as unknown as { table_name: string }[];
-    return rows.map((row) => row.table_name);
+    const tables = rows.map((row) => row.table_name);
+    let products: number | null = null;
+    if (tables.includes("products")) {
+      const count = (await sql`select count(*)::int as n from products`) as unknown as { n: number }[];
+      products = Number(count[0]?.n ?? 0);
+    }
+    return { tables, products };
   }
 
   const pg = (await import("pg")).default;
@@ -47,7 +58,13 @@ async function listTables(url: string, driver: "http" | "tcp"): Promise<string[]
     const result = await client.query(
       "select table_name from information_schema.tables where table_schema = 'public'",
     );
-    return result.rows.map((row) => String(row.table_name));
+    const tables = result.rows.map((row) => String(row.table_name));
+    let products: number | null = null;
+    if (tables.includes("products")) {
+      const count = await client.query("select count(*)::int as n from products");
+      products = Number(count.rows[0]?.n ?? 0);
+    }
+    return { tables, products };
   } finally {
     await client.end().catch(() => undefined);
   }
@@ -64,6 +81,13 @@ export default {
     const base = {
       service: "cf-closet",
       time: new Date().toISOString(),
+      // Qual código está realmente no ar — sem isso, um deploy antigo em cache
+      // é indistinguível do atual.
+      deploy: {
+        commit: (process.env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 7) || null,
+        env: process.env.VERCEL_ENV ?? null,
+        region: process.env.VERCEL_REGION ?? null,
+      },
       env: {
         databaseUrl: Boolean(url),
         jwtSecret: Boolean(process.env.JWT_SECRET),
@@ -80,14 +104,20 @@ export default {
     }
 
     try {
-      const tables = await listTables(url, driverFor(url));
+      const { tables, products } = await inspect(url, driverFor(url));
       const missingTables = EXPECTED_TABLES.filter((table) => !tables.includes(table));
       const ok = missing.length === 0 && missingTables.length === 0;
       return Response.json(
         {
           ok,
           ...base,
-          database: { status: "up", tables, missingTables, latencyMs: Date.now() - started },
+          database: {
+            status: "up",
+            tables,
+            missingTables,
+            products,
+            latencyMs: Date.now() - started,
+          },
           missing,
         },
         { status: ok ? 200 : 503 },

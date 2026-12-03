@@ -1,9 +1,12 @@
-// ── Seed do catálogo (DEV) ──────────────────────────────────────────────────
+// ── Seed do catálogo ────────────────────────────────────────────────────────
 // Produtos montados a partir das fotos reais do perfil @use.cfcloset_.
 // Roda com: pnpm exec tsx scripts/seed.ts
-// Só toca o banco de DEV — a loja publicada começa vazia e o catálogo é
-// cadastrado pelo painel /admin.
+//
+// `--if-empty` só popula um catálogo vazio. É esse modo que a Vercel usa no
+// build: a primeira publicação cria os 12 produtos; os deploys seguintes não
+// sobrescrevem preço/estoque/texto que o dono já editou no painel.
 import "dotenv/config";
+import { sql } from "drizzle-orm";
 import { db } from "../server/_core/db";
 import { products } from "../drizzle/schema";
 
@@ -241,6 +244,14 @@ const rows = [
 ];
 
 async function main() {
+  if (process.argv.includes("--if-empty")) {
+    const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(products);
+    if ((row?.n ?? 0) > 0) {
+      console.log(`[seed] catálogo já tem ${row.n} produto(s) — nada a fazer.`);
+      process.exit(0);
+    }
+  }
+
   let synced = 0;
   for (const row of rows) {
     await db
