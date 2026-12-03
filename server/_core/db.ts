@@ -46,7 +46,13 @@ function makeTcp() {
   // is one of many against a single shared Postgres cluster. node-postgres closes
   // idle clients on its own, so the cap only binds under concurrent load — which
   // is exactly when an unbounded pool would take slots away from other apps.
-  const pool = new pg.Pool({ connectionString: env.databaseUrl, max: env.dbPoolMax });
+  const pool = new pg.Pool({
+    connectionString: env.databaseUrl,
+    max: env.dbPoolMax,
+    // Fail fast on an unreachable host instead of hanging the request until the
+    // platform kills the function (and returning an opaque 500).
+    connectionTimeoutMillis: 5_000,
+  });
   // A pool with no error handler is a process that exits. Postgres (and Neon)
   // closes idle connections, and on a scale-to-zero runtime the container is
   // frozen between requests, so this is the normal case, not the exotic one:

@@ -139,6 +139,36 @@ export async function fetchMercadoPagoPayment(paymentId: string) {
   };
 }
 
+/** Busca o pagamento pela referência externa (o id do pedido).
+ *
+ *  O `paymentRef` gravado no checkout é o id da PREFERÊNCIA, não o id do
+ *  pagamento. Consultar `/v1/payments/{preferenceId}` devolve 404; a busca por
+ *  `external_reference` é o caminho correto para reconciliar um pedido quando o
+ *  webhook atrasa. Prefere um pagamento aprovado se houver mais de uma tentativa.
+ */
+export async function findMercadoPagoPaymentByExternalReference(orderId: string) {
+  const token = readSecret("MERCADOPAGO_ACCESS_TOKEN");
+  const url = new URL("https://api.mercadopago.com/v1/payments/search");
+  url.searchParams.set("external_reference", orderId);
+  url.searchParams.set("sort", "date_created");
+  url.searchParams.set("criteria", "desc");
+
+  const res = await outboundFetch(url.toString(), {
+    headers: { Authorization: `Bearer ${token}` },
+    timeoutMs: 20_000,
+  });
+  if (!res.ok) throw new Error(`Mercado Pago: busca do pagamento falhou (${res.status})`);
+  const data = (await res.json()) as {
+    results?: Array<{
+      id: number | string;
+      status: string;
+      external_reference?: string;
+    }>;
+  };
+  const results = data.results ?? [];
+  return results.find((payment) => payment.status === "approved") ?? results[0] ?? null;
+}
+
 /** Assinatura do webhook do Mercado Pago.
  *  manifest = "id:<data.id>;request-id:<x-request-id>;ts:<ts>;"
  *  header   = "ts=<ts>,v1=<hmac>"

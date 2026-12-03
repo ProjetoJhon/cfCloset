@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { TRPCError } from "@trpc/server";
 import { makeCaller } from "./_core/test-caller";
+import type { Product } from "./db";
 
 // Full rationale for what gets mocked below (and why ./_core/trpc doesn't
 // need to be) lives on server/_core/test-caller.ts, next to makeCaller —
@@ -35,7 +36,7 @@ vi.mock("./db", () => ({
   deleteItem: vi.fn(),
 }));
 
-const { sanitizeBasename } = await import("./routers");
+const { sanitizeBasename, buildCheckoutLines, publicBaseUrl } = await import("./routers");
 const { storageDeleteOwned, StorageError } = await import("./_core/storage");
 const { registerLocalUser, EmailTakenError } = await import("./_core/auth");
 
@@ -111,6 +112,92 @@ describe("sanitizeBasename", () => {
     expect(sanitizeBasename("???")).toBe("upload");
     expect(sanitizeBasename("")).toBe("upload");
     expect(sanitizeBasename("///")).toBe("upload");
+  });
+});
+
+describe("buildCheckoutLines", () => {
+  const product = (overrides: Partial<Product> = {}): Product =>
+    ({
+      id: "11111111-1111-4111-8111-111111111111",
+      name: "Vestido Midi",
+      brand: "CF Closet",
+      imageUrl: "/vestido.jpg",
+      priceCents: 12_900,
+      stock: 5,
+      isActive: true,
+      ...overrides,
+    }) as Product;
+
+  it("funde linhas iguais (mesmo produto e tamanho)", () => {
+    const p = product();
+    const lines = buildCheckoutLines(
+      [
+        { productId: p.id, qty: 2, size: "P" },
+        { productId: p.id, qty: 3, size: "P" },
+      ],
+      new Map([[p.id, p]]),
+    );
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ productId: p.id, size: "P", qty: 5, unitPriceCents: p.priceCents });
+  });
+
+  it("mantém tamanhos diferentes em linhas separadas", () => {
+    const p = product();
+    const lines = buildCheckoutLines(
+      [
+        { productId: p.id, qty: 2, size: "P" },
+        { productId: p.id, qty: 3, size: "M" },
+      ],
+      new Map([[p.id, p]]),
+    );
+    expect(lines).toHaveLength(2);
+    expect(lines.map((l) => l.qty)).toEqual([2, 3]);
+  });
+
+  it("valida o estoque pela soma de todas as linhas do produto", () => {
+    const p = product({ stock: 5 });
+    expect(() =>
+      buildCheckoutLines(
+        [
+          { productId: p.id, qty: 3, size: "P" },
+          { productId: p.id, qty: 3, size: "M" },
+        ],
+        new Map([[p.id, p]]),
+      ),
+    ).toThrow(TRPCError);
+  });
+
+  it("ignora produto inexistente ou inativo", () => {
+    const inactive = product({ id: "22222222-2222-4222-8222-222222222222", isActive: false });
+    const lines = buildCheckoutLines(
+      [
+        { productId: inactive.id, qty: 1 },
+        { productId: "33333333-3333-4333-8333-333333333333", qty: 1 },
+      ],
+      new Map([[inactive.id, inactive]]),
+    );
+    expect(lines).toEqual([]);
+  });
+});
+
+describe("publicBaseUrl", () => {
+  it("usa APP_URL quando configurada", () => {
+    vi.stubEnv("APP_URL", "https://cf-closet.vercel.app/");
+    expect(publicBaseUrl("http://localhost:3001/trpc", "https://evil.example")).toBe(
+      "https://cf-closet.vercel.app",
+    );
+    vi.unstubAllEnvs();
+  });
+
+  it("aceita localhost em dev, mas não um host arbitrário em produção", () => {
+    vi.stubEnv("APP_URL", "");
+    expect(publicBaseUrl("http://localhost:3001/trpc", "http://localhost:3000")).toBe(
+      "http://localhost:3000",
+    );
+    expect(publicBaseUrl("https://cf-closet.vercel.app/api/handler", "https://evil.example")).toBe(
+      "https://cf-closet.vercel.app",
+    );
+    vi.unstubAllEnvs();
   });
 });
 

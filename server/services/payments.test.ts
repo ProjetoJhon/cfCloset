@@ -1,8 +1,12 @@
 import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("../_core/fetch", () => ({ outboundFetch: vi.fn() }));
+
+import { outboundFetch } from "../_core/fetch";
 import {
   configuredProviders,
+  findMercadoPagoPaymentByExternalReference,
   FREE_SHIPPING_THRESHOLD_CENTS,
   FLAT_SHIPPING_CENTS,
   isConfigured,
@@ -19,6 +23,7 @@ const STRIPE_SECRET = "stripe-test-secret";
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.mocked(outboundFetch).mockReset();
 });
 
 function mpHeader(dataId: string, requestId: string, ts: number, secret = MP_SECRET) {
@@ -112,6 +117,45 @@ describe("assinatura do webhook Mercado Pago", () => {
     expect(
       verifyMercadoPagoSignature({ signatureHeader: null, requestId: "req-1", dataId: "123456" }),
     ).toBe(false);
+  });
+});
+
+describe("reconciliação Mercado Pago", () => {
+  it("pesquisa pelo external_reference do pedido, não pelo id da preferência", async () => {
+    vi.stubEnv("MERCADOPAGO_ACCESS_TOKEN", "mp-token");
+    vi.mocked(outboundFetch).mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          results: [{ id: 987, status: "approved", external_reference: "order-1" }],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const payment = await findMercadoPagoPaymentByExternalReference("order-1");
+
+    expect(payment).toMatchObject({ id: 987, status: "approved" });
+    const calledUrl = String(vi.mocked(outboundFetch).mock.calls[0][0]);
+    expect(calledUrl).toContain("/v1/payments/search");
+    expect(calledUrl).toContain("external_reference=order-1");
+  });
+
+  it("prefere a tentativa aprovada quando há mais de uma", async () => {
+    vi.stubEnv("MERCADOPAGO_ACCESS_TOKEN", "mp-token");
+    vi.mocked(outboundFetch).mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          results: [
+            { id: 1, status: "rejected", external_reference: "order-1" },
+            { id: 2, status: "approved", external_reference: "order-1" },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const payment = await findMercadoPagoPaymentByExternalReference("order-1");
+    expect(payment).toMatchObject({ id: 2, status: "approved" });
   });
 });
 

@@ -17,8 +17,9 @@
     }
   ],
   "rewrites": [
+    { "source": "/api/health", "destination": "/api/healthz" },
     { "source": "/trpc/(.*)", "destination": "/api/handler?__path=/trpc/$1" },
-    { "source": "/api/((?!handler$).*)", "destination": "/api/handler?__path=/api/$1" },
+    { "source": "/api/((?!handler$|healthz$).*)", "destination": "/api/handler?__path=/api/$1" },
     { "source": "/app-storage/(.*)", "destination": "/api/handler?__path=/app-storage/$1" },
     { "source": "/((?!api/|trpc/|app-storage/).*)", "destination": "/index.html" }
   ]

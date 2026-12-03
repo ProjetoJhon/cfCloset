@@ -85,6 +85,31 @@ quando todas as verificações passam.
 O projeto inclui `Dockerfile` e `.dockerignore` para rodar o build de produção em
 um único processo Hono, que serve a SPA e a API na mesma origem.
 
+### Vercel + banco gerenciado
+
+A Vercel serve a SPA como estático e a API pela função `api/handler.ts`. O banco
+local (PGlite) **não** é acessível de lá: configure um PostgreSQL gerenciado
+(Neon, Vercel Postgres/Supabase) nas Environment Variables do projeto:
+
+| Variável | Obrigatória | Observação |
+| --- | --- | --- |
+| `DATABASE_URL` | sim* | *Aceita também `POSTGRES_URL` (nome usado pela Vercel Postgres/Neon). |
+| `JWT_SECRET` | sim | String aleatória longa; sem ela o handler nem inicia. |
+| `DB_DRIVER` | não | `http` para Neon; em branco detecta `*.neon.tech` automaticamente. |
+| `APP_URL` | recomendada | Ex.: `https://cf-closet.vercel.app`; usada nos retornos do checkout. |
+| `MASTER_EMAIL` / `MASTER_PASSWORD` | não | Criam/sincronizam a conta master no boot. |
+| `MERCADOPAGO_*` / `STRIPE_*` | não | Sem elas o checkout mostra “Pagamento não configurado”. |
+
+Depois de configurar, rode as migrations contra o banco de produção:
+
+```bash
+DATABASE_URL="postgresql://.../db" pnpm db:migrate
+```
+
+Verificação: `GET /api/health/db` responde `{ ok: true, db: "up" }` quando o
+banco está acessível e o schema está aplicado; `GET /api/health` também informa
+quais variáveis de ambiente estão ausentes, sem derrubar o processo.
+
 ---
 
 © CF Closet. Todos os direitos reservados.

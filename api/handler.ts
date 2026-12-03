@@ -34,7 +34,15 @@ export function restoreRequestUrl(request: Request): Request {
 
 export default {
   async fetch(request: Request): Promise<Response> {
-    await ensureMasterAccount();
-    return app.fetch(restoreRequestUrl(request));
+    try {
+      await ensureMasterAccount();
+      return await app.fetch(restoreRequestUrl(request));
+    } catch (error) {
+      // Never let a raw exception become Vercel's opaque FUNCTION_INVOCATION_FAILED
+      // without a server-side log line we can correlate.
+      // eslint-disable-next-line no-console
+      console.error("[api] unhandled request error", error);
+      return Response.json({ error: "internal_error" }, { status: 500 });
+    }
   },
 };

@@ -1,10 +1,18 @@
 import { Hono } from "hono";
 import { trpcServer } from "@hono/trpc-server";
+import { sql } from "drizzle-orm";
 import { appRouter } from "./routers";
 import { paymentsWebhook } from "./webhooks";
 import { createContext } from "./_core/context";
+import { db } from "./_core/db";
 import { serveAppStorage } from "./_core/storage";
 import { getJob } from "./_core/jobs";
+
+/** Remove credenciais de uma mensagem de erro antes de devolvê-la ao cliente. */
+function redactDbError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  return raw.replace(/postgres(ql)?:\/\/[^\s]+/gi, "postgres://***").slice(0, 300);
+}
 
 /**
  * Builds the Hono API application without starting an HTTP listener or
@@ -15,6 +23,21 @@ export function createApiApp(): Hono {
   const app = new Hono();
 
   app.get("/api/health", (c) => c.json({ ok: true }));
+
+  // Liveness of the database itself. Kept separate from /api/health so a
+  // database outage does not make the process look dead, and vice-versa.
+  app.get("/api/health/db", async (c) => {
+    const started = Date.now();
+    try {
+      await db.execute(sql`select 1 as ok`);
+      return c.json({ ok: true, db: "up", latencyMs: Date.now() - started });
+    } catch (error) {
+      return c.json(
+        { ok: false, db: "down", error: redactDbError(error), latencyMs: Date.now() - started },
+        503,
+      );
+    }
+  });
 
   // tRPC — all app business endpoints live under /trpc.
   app.use(

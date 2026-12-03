@@ -10,13 +10,14 @@ import { router, publicProcedure, protectedProcedure } from "./_core/trpc";
 import { authProvider, registerLocalUser, AuthError, EmailTakenError } from "./_core/auth";
 import { storageCommit, storageDeleteOwned, storageListByOwner, storagePutUrl, StorageError } from "./_core/storage";
 import * as q from "./db";
+import type { NewOrderItem, Product } from "./db";
 import { paymentsRouter } from "./payments-router";
 import { ensureMasterAccount } from "./bootstrap";
 import {
   configuredProviders,
   createMercadoPagoCheckout,
   createStripeCheckout,
-  fetchMercadoPagoPayment,
+  findMercadoPagoPaymentByExternalReference,
   fetchStripeSession,
   shippingFor,
 } from "./services/payments";
@@ -142,6 +143,84 @@ const catalogRouter = router({
 
 // ── pedidos (cliente) ───────────────────────────────────────────────────────
 
+/**
+ * Converte o carrinho enviado pelo navegador em linhas de pedido.
+ *
+ * Duas regras importantes:
+ *  1. o estoque é validado pela soma de TODAS as linhas do mesmo produto
+ *     (o cliente pode mandar o mesmo produto duas vezes, em tamanhos iguais ou
+ *     diferentes — validar linha a linha deixaria passar `10 + 10` com estoque 10);
+ *  2. linhas idênticas (mesmo produto + tamanho) são fundidas, para o pedido não
+ *     nascer com duplicatas que confundem a baixa de estoque.
+ */
+export function buildCheckoutLines(
+  items: { productId: string; qty: number; size?: string }[],
+  productsById: Map<string, Product>,
+): NewOrderItem[] {
+  const requestedByProduct = new Map<string, number>();
+  for (const item of items) {
+    const product = productsById.get(item.productId);
+    if (!product || !product.isActive) continue;
+    requestedByProduct.set(product.id, (requestedByProduct.get(product.id) ?? 0) + item.qty);
+  }
+
+  for (const [productId, qty] of requestedByProduct) {
+    const product = productsById.get(productId)!;
+    if (product.stock < qty) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: `Estoque insuficiente para "${product.name}". Disponível: ${product.stock}.`,
+      });
+    }
+  }
+
+  const merged = new Map<string, NewOrderItem>();
+  for (const item of items) {
+    const product = productsById.get(item.productId);
+    if (!product || !product.isActive) continue;
+
+    const size = item.size ?? "";
+    const key = `${product.id}\u0000${size}`;
+    const existing = merged.get(key);
+    if (existing) {
+      existing.qty += item.qty;
+      continue;
+    }
+    merged.set(key, {
+      productId: product.id,
+      name: product.name,
+      brand: product.brand,
+      imageUrl: product.imageUrl,
+      size,
+      unitPriceCents: product.priceCents,
+      qty: item.qty,
+    });
+  }
+  return [...merged.values()];
+}
+
+/**
+ * Origem usada nos retornos do checkout. Em produção é a origem da própria
+ * requisição (ou APP_URL); em dev aceita localhost:3000, que é diferente da
+ * porta da API. Um `origin` arbitrário enviado pelo cliente NÃO é aceito, para
+ * não transformar o checkout em open redirect nem mandar o webhook do provedor
+ * para um host controlado por terceiros.
+ */
+export function publicBaseUrl(requestUrl: string, requestedOrigin: string): string {
+  const configured = (process.env.APP_URL ?? "").replace(/\/$/, "");
+  if (configured) return configured;
+
+  const request = new URL(requestUrl);
+  try {
+    const requested = new URL(requestedOrigin);
+    const isLocal = requested.hostname === "localhost" || requested.hostname === "127.0.0.1";
+    if (isLocal || requested.origin === request.origin) return requested.origin;
+  } catch {
+    // valor inválido: cai na origem da requisição
+  }
+  return request.origin;
+}
+
 const checkoutSchema = z.object({
   items: z
     .array(z.object({ productId: z.uuid(), qty: z.number().int().min(1).max(20), size: z.string().max(20).optional() }))
@@ -162,7 +241,9 @@ const checkoutSchema = z.object({
     state: z.string().length(2, "Use a sigla do estado (ex: SP)."),
   }),
   provider: z.enum(["mercadopago", "stripe"]),
-  origin: z.string().url(),
+  // Opcional: um cliente antigo/cacheado pode não enviar. O servidor nunca
+  // confia nesse valor de qualquer forma (ver publicBaseUrl).
+  origin: z.string().url().optional(),
 });
 
 const ordersRouter = router({
@@ -173,25 +254,7 @@ const ordersRouter = router({
     const rows = await q.getProductsByIds(ids);
     const byId = new Map(rows.map((r) => [r.id, r]));
 
-    const lines = input.items.flatMap((i) => {
-      const p = byId.get(i.productId);
-      if (!p || !p.isActive) return [];
-      if (p.stock < i.qty) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: `Estoque insuficiente para "${p.name}". Disponível: ${p.stock}.`,
-        });
-      }
-      return [{
-        productId: p.id,
-        name: p.name,
-        brand: p.brand,
-        imageUrl: p.imageUrl,
-        size: i.size ?? "",
-        unitPriceCents: p.priceCents,
-        qty: i.qty,
-      }];
-    });
+    const lines = buildCheckoutLines(input.items, byId);
 
     if (lines.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Nenhum item válido no carrinho." });
 
@@ -217,7 +280,10 @@ const ordersRouter = router({
       items: lines,
     });
 
-    const base = input.origin.replace(/\/$/, "");
+    const base = publicBaseUrl(ctx.c.req.url, input.origin ?? "");
+    // O webhook precisa voltar para ESTE servidor, nunca para a origem que o
+    // cliente enviou no corpo.
+    const serverBase = (process.env.APP_URL ?? "").replace(/\/$/, "") || new URL(ctx.c.req.url).origin;
     const req = {
       orderId: order.id,
       lines: lines.map((l) => ({ name: `${l.name}${l.size ? ` (${l.size})` : ""}`, qty: l.qty, unitPriceCents: l.unitPriceCents })),
@@ -225,7 +291,7 @@ const ordersRouter = router({
       payerEmail: input.customer.email,
       successUrl: `${base}/pedido/${order.id}?status=retorno`,
       cancelUrl: `${base}/pedido/${order.id}?status=cancelado`,
-      notificationUrl: `${base}/api/payments/webhook/${input.provider}`,
+      notificationUrl: `${serverBase}/api/payments/webhook/${input.provider}`,
     };
 
     try {
@@ -298,8 +364,10 @@ const ordersRouter = router({
           if (paid) await q.decrementStock(order.items.map((i) => ({ productId: i.productId, qty: i.qty })));
         }
       } else if (order.paymentProvider === "mercadopago") {
-        const p = await fetchMercadoPagoPayment(order.paymentRef);
-        if (p.status === "approved") {
+        // `paymentRef` é o id da PREFERÊNCIA; o pagamento tem outro id. Buscar
+        // pela referência externa (o id do pedido) é o que funciona.
+        const p = await findMercadoPagoPaymentByExternalReference(order.id);
+        if (p?.status === "approved") {
           const paid = await q.markOrderPaid({
             id: order.id,
             provider: "mercadopago",

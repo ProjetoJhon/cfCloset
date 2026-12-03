@@ -1,8 +1,9 @@
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
 // Toda query de catálogo vive aqui; toda query de pedido é escopada por dono
 // quando quem chama é um cliente (o router decide o escopo e passa o userId).
+import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
-import { db } from "./_core/db";
+import { atomic, db } from "./_core/db";
 import { orderItems, orders, paymentEvents, products, users } from "../drizzle/schema";
 
 export type Product = typeof products.$inferSelect;
@@ -175,11 +176,24 @@ export interface NewOrder {
 
 export async function createOrder(input: NewOrder) {
   const { items, ...order } = input;
-  const [row] = await db.insert(orders).values(order).returning();
-  if (items.length > 0) {
-    await db.insert(orderItems).values(items.map((i) => ({ ...i, orderId: row.id })));
+  // Generate the id up front: `atomic` builds every statement before it runs
+  // them, so the order-items insert needs to reference the parent id without
+  // reading the order's RETURNING first.
+  const id = randomUUID();
+  const orderValues = { ...order, id };
+
+  if (items.length === 0) {
+    const [row] = await db.insert(orders).values(orderValues).returning();
+    return row;
   }
-  return row;
+
+  // A single transaction means a failed item insert cannot leave an orphan
+  // order behind (which used to happen when the second statement failed).
+  const [created] = await atomic((d) => [
+    d.insert(orders).values(orderValues).returning(),
+    d.insert(orderItems).values(items.map((i) => ({ ...i, orderId: id }))).returning(),
+  ]);
+  return created[0];
 }
 
 export async function getOrderWithItems(id: string) {
@@ -251,7 +265,10 @@ export async function attachPaymentRef(id: string, provider: string, ref: string
   await db
     .update(orders)
     .set({ paymentProvider: provider, paymentRef: ref, updatedAt: new Date() })
-    .where(eq(orders.id, id));
+    // Only a still-pending order may receive the checkout reference. A webhook
+    // can beat the checkout response; in that case `paymentRef` already holds
+    // the provider's payment id and must not be overwritten by the preference id.
+    .where(and(eq(orders.id, id), eq(orders.status, "pending")));
 }
 
 /** Baixa de estoque por linha do pedido, com piso em zero. */

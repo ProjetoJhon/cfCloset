@@ -8,6 +8,39 @@ function required(name: string): string {
 
 const isProd = process.env.NODE_ENV === "production";
 
+// Vercel Postgres / Neon integrations do not all use the same variable name.
+// `DATABASE_URL` is the canonical one, but accept the names those integrations
+// actually inject so a connected database is not silently ignored.
+const databaseUrl =
+  process.env.DATABASE_URL ||
+  process.env.POSTGRES_URL ||
+  process.env.POSTGRES_PRISMA_URL;
+
+if (!databaseUrl) {
+  throw new Error(
+    "Missing required env var: DATABASE_URL (or POSTGRES_URL / POSTGRES_PRISMA_URL)",
+  );
+}
+
+function isNeonHost(url: string): boolean {
+  try {
+    return /(^|\.)neon\.tech$/i.test(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+// On a serverless runtime a Neon endpoint is best served over HTTPS (one request
+// per query, no TCP pool). Keep the explicit `DB_DRIVER` as the override; when it
+// is absent, choose automatically instead of defaulting a Neon URL to TCP.
+const requestedDriver = process.env.DB_DRIVER;
+const dbDriver: "tcp" | "http" =
+  requestedDriver === "http" || requestedDriver === "tcp"
+    ? requestedDriver
+    : isNeonHost(databaseUrl)
+      ? "http"
+      : "tcp";
+
 // Variables the platform itself injects. User config must not claim these
 // names, and must not be read through the two accessors below either —
 // platform values have their own typed fields (env.databaseUrl / env.jwtSecret
@@ -38,11 +71,12 @@ function userVar(name: string): string | undefined {
 
 export const env = {
   isProd,
-  databaseUrl: required("DATABASE_URL"),
+  databaseUrl,
   // DB driver select (see db.ts). "tcp" = node-postgres pool (default, portable,
   // right for a resident process); "http" = Neon serverless HTTP (Neon DSN +
-  // scale-to-zero only). Absent ⇒ "tcp" so the template works on any Postgres.
-  dbDriver: (process.env.DB_DRIVER ?? "tcp") as "tcp" | "http",
+  // scale-to-zero only). Absent → auto-detect: Neon over HTTP, everything else
+  // over TCP.
+  dbDriver,
   // Max TCP connections this app's pool may hold. Only the "tcp" driver has a
   // pool; "http" opens a connection per request and ignores this.
   //
@@ -62,6 +96,9 @@ export const env = {
   appSlug: process.env.APP_SLUG ?? "app",
   port: Number(process.env.PORT ?? 3000),
   apiPort: Number(process.env.API_PORT ?? 3001),
+  // Public storefront origin used for payment return URLs. Optional: when
+  // absent the request origin is used (and localhost is allowed in dev).
+  appUrl: (process.env.APP_URL ?? "").replace(/\/$/, ""),
   storage: {
     presignUrl: process.env.APP_STORAGE_PRESIGN_URL ?? "",
     token: process.env.APP_STORAGE_TOKEN ?? "",
