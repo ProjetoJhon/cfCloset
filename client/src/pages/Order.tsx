@@ -62,13 +62,13 @@ export default function Order() {
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:py-12">
-      <Link to="/minha-conta" className="mb-6 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-accent">
+      <Link to="/minha-conta" className="mb-6 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-accent-strong">
         <ArrowLeft className="h-3.5 w-3.5" /> Meus pedidos
       </Link>
 
       <div className={cn("border p-6", isPaid ? "border-accent/40 bg-accent/5" : "border-border bg-card")}>
         <div className="flex items-start gap-3">
-          <Icon className={cn("mt-0.5 h-6 w-6 shrink-0", isPaid ? "text-accent" : "text-muted-foreground")} strokeWidth={1.5} />
+          <Icon className={cn("mt-0.5 h-6 w-6 shrink-0", isPaid ? "text-accent-strong" : "text-muted-foreground")} strokeWidth={1.5} />
           <div>
             <h1 className="font-display text-2xl lg:text-3xl">
               {isPaid ? "Pagamento confirmado" : order.status === "pending" ? "Aguardando confirmação do pagamento" : ORDER_STATUS_LABEL[order.status]}
@@ -121,7 +121,7 @@ export default function Order() {
           </div>
           <div className="flex justify-between">
             <dt className="text-muted-foreground">Frete</dt>
-            <dd>{order.shippingCents === 0 ? <span className="text-accent">Grátis</span> : brl(order.shippingCents)}</dd>
+            <dd>{order.shippingCents === 0 ? <span className="text-accent-strong">Grátis</span> : brl(order.shippingCents)}</dd>
           </div>
           <div className="flex justify-between border-t border-border pt-2 text-base font-semibold">
             <dt>Total</dt>

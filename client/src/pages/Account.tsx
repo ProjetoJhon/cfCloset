@@ -15,7 +15,7 @@ export default function Account() {
     <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:py-12">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-6">
         <div>
-          <p className="eyebrow text-accent">Minha conta</p>
+          <p className="eyebrow text-accent-strong">Minha conta</p>
           <h1 className="mt-1.5 font-display text-3xl lg:text-4xl">{user?.name ?? "Olá"}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{user?.email}</p>
         </div>
@@ -35,7 +35,7 @@ export default function Account() {
 
       <section className="mt-8">
         <h2 className="mb-4 flex items-center gap-2 font-display text-2xl">
-          <Package className="h-5 w-5 text-accent" strokeWidth={1.5} /> Meus pedidos
+          <Package className="h-5 w-5 text-accent-strong" strokeWidth={1.5} /> Meus pedidos
         </h2>
 
         {orders.isLoading ? (
@@ -69,7 +69,7 @@ export default function Account() {
                         className={cn(
                           "border px-2 py-1 text-[0.625rem] tracking-wide uppercase",
                           ["paid", "shipped", "delivered"].includes(o.status)
-                            ? "border-accent/50 text-accent"
+                            ? "border-accent/50 text-accent-strong"
                             : o.status === "pending"
                               ? "border-border text-muted-foreground"
                               : "border-destructive/40 text-destructive",

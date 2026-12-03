@@ -65,9 +65,9 @@ export default function Product() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-10">
       <nav className="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-        <Link to="/" className="hover:text-accent">Início</Link>
+        <Link to="/" className="hover:text-accent-strong">Início</Link>
         <ChevronRight className="h-3 w-3" />
-        <Link to={`/categoria/${product.audience === "feminino" && product.category === "roupas" ? "feminino-roupas" : product.category === "calcados" ? "feminino-calcados" : "novidades"}`} className="hover:text-accent">
+        <Link to={`/categoria/${product.audience === "feminino" && product.category === "roupas" ? "feminino-roupas" : product.category === "calcados" ? "feminino-calcados" : "novidades"}`} className="hover:text-accent-strong">
           {CATEGORY_LABEL[product.category] ?? "Catálogo"}
         </Link>
         <ChevronRight className="h-3 w-3" />
@@ -127,7 +127,7 @@ export default function Product() {
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             ou 6x de {brl(Math.ceil(product.priceCents / 6))} sem juros ·{" "}
-            <span className="text-accent">5% off no Pix</span>
+            <span className="text-accent-strong">5% off no Pix</span>
           </p>
 
           <div className="mt-6 space-y-5 border-t border-border pt-6">
@@ -201,13 +201,13 @@ export default function Product() {
 
             <div className="grid gap-2.5 border-t border-border pt-5 text-xs text-muted-foreground">
               <p className="flex items-center gap-2">
-                <Truck className="h-4 w-4 text-accent" /> Frete grátis acima de R$ 299 · envio em até 2 dias úteis
+                <Truck className="h-4 w-4 text-accent-strong" /> Frete grátis acima de R$ 299 · envio em até 2 dias úteis
               </p>
               <p className="flex items-center gap-2">
-                <RefreshCw className="h-4 w-4 text-accent" /> Troca em até 7 dias após o recebimento
+                <RefreshCw className="h-4 w-4 text-accent-strong" /> Troca em até 7 dias após o recebimento
               </p>
               <p className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-accent" /> Pagamento processado no site do provedor
+                <ShieldCheck className="h-4 w-4 text-accent-strong" /> Pagamento processado no site do provedor
               </p>
             </div>
           </div>
@@ -251,7 +251,7 @@ export default function Product() {
       )}
 
       <div className="mt-10 flex items-center gap-2 text-xs text-muted-foreground">
-        <Check className="h-3.5 w-3.5 text-accent" />
+        <Check className="h-3.5 w-3.5 text-accent-strong" />
         Peça original CF Closet · nota fiscal em todos os pedidos
       </div>
     </main>

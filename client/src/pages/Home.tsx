@@ -43,7 +43,7 @@ function Shelf({
         </div>
         <Link
           to={href}
-          className="group flex shrink-0 items-center gap-1.5 text-xs tracking-wide uppercase hover:text-accent"
+          className="group flex shrink-0 items-center gap-1.5 text-xs tracking-wide uppercase hover:text-accent-strong"
         >
           Ver tudo
           <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -104,7 +104,7 @@ export default function Home() {
                 <Link to={HERO.cta2.to}>{HERO.cta2.label}</Link>
               </Button>
             </div>
-            <p className="mt-8 text-xs tracking-wide text-primary-foreground/50">
+            <p className="mt-8 text-xs tracking-wide text-primary-foreground/75">
               {BRAND.handle} · envio para todo o Brasil
             </p>
           </div>
@@ -128,7 +128,7 @@ export default function Home() {
             { icon: ShieldCheck, title: "Compra segura", text: "Pagamento no provedor" },
           ].map((b) => (
             <div key={b.title} className="flex items-center gap-3 bg-card px-4 py-5 sm:px-6">
-              <b.icon className="h-5 w-5 shrink-0 text-accent" strokeWidth={1.5} />
+              <b.icon className="h-5 w-5 shrink-0 text-accent-strong" strokeWidth={1.5} />
               <div>
                 <p className="text-xs font-semibold sm:text-sm">{b.title}</p>
                 <p className="text-[0.6875rem] text-muted-foreground">{b.text}</p>
@@ -172,7 +172,7 @@ export default function Home() {
       <section className="bg-secondary">
         <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-14 sm:px-6 lg:grid-cols-2 lg:py-20">
           <div>
-            <p className="eyebrow text-accent">Sobre a CF Closet</p>
+            <p className="eyebrow text-accent-strong">Sobre a CF Closet</p>
             <h2 className="mt-3 font-display text-3xl leading-tight lg:text-4xl">
               Moda que valoriza você
             </h2>
@@ -211,7 +211,7 @@ export default function Home() {
       {/* Instagram */}
       <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6">
         <div className="border border-border bg-card px-6 py-10 text-center">
-          <p className="eyebrow text-accent">Instagram</p>
+          <p className="eyebrow text-accent-strong">Instagram</p>
           <h2 className="mt-2 font-display text-2xl lg:text-3xl">Acompanhe os lançamentos</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
             Looks que valorizam você, novidades e bastidores — tudo primeiro no {BRAND.handle}.

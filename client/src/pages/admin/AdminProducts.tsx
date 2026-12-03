@@ -217,20 +217,20 @@ export default function AdminProducts() {
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    <span className={cn(p.stock === 0 ? "text-destructive" : p.stock <= 3 ? "text-accent" : "")}>
+                    <span className={cn(p.stock === 0 ? "text-destructive" : p.stock <= 3 ? "text-accent-strong" : "")}>
                       {p.stock}
                     </span>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">
                       {!p.isActive && <span className="border border-border px-1.5 py-0.5 text-[0.5625rem] uppercase">Inativo</span>}
-                      {p.isNew && <span className="border border-accent/50 px-1.5 py-0.5 text-[0.5625rem] text-accent uppercase">Novo</span>}
+                      {p.isNew && <span className="border border-accent/50 px-1.5 py-0.5 text-[0.5625rem] text-accent-strong uppercase">Novo</span>}
                       {p.isSale && <span className="border border-destructive/40 px-1.5 py-0.5 text-[0.5625rem] text-destructive uppercase">Promo</span>}
                     </div>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1">
-                      <button onClick={() => openEdit(p)} className="p-2 hover:text-accent" aria-label="Editar">
+                      <button onClick={() => openEdit(p)} className="p-2 hover:text-accent-strong" aria-label="Editar">
                         <Pencil className="h-4 w-4" />
                       </button>
                       <button onClick={() => setConfirmDelete(p)} className="p-2 hover:text-destructive" aria-label="Excluir">

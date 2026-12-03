@@ -43,7 +43,7 @@ export default function Signup() {
       </div>
 
       <div className="mx-auto w-full max-w-sm">
-        <p className="eyebrow text-accent">CF Closet</p>
+        <p className="eyebrow text-accent-strong">CF Closet</p>
         <h1 className="mt-2 font-display text-3xl lg:text-4xl">Criar sua conta</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Leva menos de um minuto. Seus pedidos ficam salvos para acompanhar a entrega.
@@ -79,7 +79,7 @@ export default function Signup() {
 
         <p className="mt-5 text-center text-sm text-muted-foreground">
           Já tem conta?{" "}
-          <Link to="/login" className="text-foreground underline hover:text-accent">
+          <Link to="/login" className="text-foreground underline hover:text-accent-strong">
             Entrar
           </Link>
         </p>

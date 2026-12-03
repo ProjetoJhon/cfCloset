@@ -29,7 +29,7 @@ export default function AdminHome() {
           <div key={c.label} className="border border-border bg-card p-5">
             <div className="flex items-center justify-between">
               <span className="text-[0.625rem] tracking-[0.14em] text-muted-foreground uppercase">{c.label}</span>
-              <c.icon className="h-4 w-4 text-accent" strokeWidth={1.5} />
+              <c.icon className="h-4 w-4 text-accent-strong" strokeWidth={1.5} />
             </div>
             <p className="mt-3 font-display text-2xl">{c.value}</p>
             <p className="mt-0.5 text-[0.6875rem] text-muted-foreground">{c.hint}</p>
@@ -41,7 +41,7 @@ export default function AdminHome() {
         <section className="border border-border bg-card">
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <h2 className="font-display text-xl">Pedidos recentes</h2>
-            <Link to="/admin/pedidos" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-accent">
+            <Link to="/admin/pedidos" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-accent-strong">
               Ver todos <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
@@ -64,7 +64,7 @@ export default function AdminHome() {
                       className={cn(
                         "border px-2 py-0.5 text-[0.5625rem] tracking-wide uppercase",
                         ["paid", "shipped", "delivered"].includes(o.status)
-                          ? "border-accent/50 text-accent"
+                          ? "border-accent/50 text-accent-strong"
                           : o.status === "pending"
                             ? "border-border text-muted-foreground"
                             : "border-destructive/40 text-destructive",
@@ -83,7 +83,7 @@ export default function AdminHome() {
         <section className="border border-border bg-card">
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <h2 className="font-display text-xl">Estoque baixo</h2>
-            <Link to="/admin/produtos" className="text-xs text-muted-foreground hover:text-accent">
+            <Link to="/admin/produtos" className="text-xs text-muted-foreground hover:text-accent-strong">
               Gerenciar
             </Link>
           </div>

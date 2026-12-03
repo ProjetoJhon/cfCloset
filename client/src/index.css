@@ -18,7 +18,8 @@
   --secondary-foreground: hsl(345 55% 16%);
   --muted: hsl(36 20% 93%);
   --muted-foreground: hsl(345 12% 42%);
-  --accent: hsl(43 62% 47%);            /* dourado */
+  --accent: hsl(43 62% 47%);            /* dourado (fundos escuros e preenchimentos) */
+  --accent-strong: hsl(43 65% 30%);     /* dourado escuro: texto/ícone sobre fundo claro */
   --accent-foreground: hsl(345 55% 12%);
   --destructive: hsl(0 68% 45%);
   --destructive-foreground: hsl(0 0% 100%);
@@ -42,6 +43,7 @@
   --muted: hsl(345 20% 18%);
   --muted-foreground: hsl(36 12% 68%);
   --accent: hsl(43 62% 55%);
+  --accent-strong: hsl(43 62% 55%);
   --accent-foreground: hsl(345 55% 10%);
   --destructive: hsl(0 55% 45%);
   --destructive-foreground: hsl(0 0% 100%);
@@ -62,6 +64,7 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);

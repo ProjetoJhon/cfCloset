@@ -65,7 +65,7 @@ export function CartDrawer() {
                           <Link
                             to={`/produto/${l.slug}`}
                             onClick={closeCart}
-                            className="line-clamp-2 text-sm font-medium hover:text-accent"
+                            className="line-clamp-2 text-sm font-medium hover:text-accent-strong"
                           >
                             {l.name}
                           </Link>
@@ -114,7 +114,7 @@ export function CartDrawer() {
                     <span className="text-muted-foreground">Frete</span>
                     <span>
                       {data && data.shippingCents === 0 ? (
-                        <span className="text-accent">Grátis</span>
+                        <span className="text-accent-strong">Grátis</span>
                       ) : (
                         brl(data?.shippingCents ?? 0)
                       )}

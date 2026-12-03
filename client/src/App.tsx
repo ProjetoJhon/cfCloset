@@ -87,7 +87,7 @@ function NotFound() {
   return (
     <StoreLayout>
       <main className="mx-auto max-w-md px-4 py-24 text-center">
-        <p className="eyebrow text-accent">404</p>
+        <p className="eyebrow text-accent-strong">404</p>
         <h1 className="mt-2 font-display text-4xl">Página não encontrada</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           O endereço que você abriu não existe na loja.

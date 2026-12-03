@@ -46,7 +46,7 @@ export default function Category() {
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-12">
       {/* Breadcrumb */}
       <nav className="mb-5 flex items-center gap-2 text-xs text-muted-foreground">
-        <Link to="/" className="hover:text-accent">Início</Link>
+        <Link to="/" className="hover:text-accent-strong">Início</Link>
         <span>/</span>
         <span className="text-foreground">{title}</span>
       </nav>
@@ -108,8 +108,8 @@ export default function Category() {
                     <Link
                       to={`/categoria/${c.slug}`}
                       className={cn(
-                        "hover:text-accent",
-                        c.slug === params.slug ? "font-semibold text-accent" : "text-muted-foreground",
+                        "hover:text-accent-strong",
+                        c.slug === params.slug ? "font-semibold text-accent-strong" : "text-muted-foreground",
                       )}
                     >
                       {c.label}

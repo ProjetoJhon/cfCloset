@@ -74,7 +74,7 @@ export default function AdminOrders() {
                     className={cn(
                       "border px-2 py-0.5 text-[0.5625rem] tracking-wide uppercase",
                       ["paid", "shipped", "delivered"].includes(o.status)
-                        ? "border-accent/50 text-accent"
+                        ? "border-accent/50 text-accent-strong"
                         : o.status === "pending"
                           ? "border-border text-muted-foreground"
                           : "border-destructive/40 text-destructive",

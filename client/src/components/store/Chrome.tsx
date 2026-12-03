@@ -80,7 +80,7 @@ export function Header() {
 
           <Link to="/" className="shrink-0">
             <span className="font-display text-2xl leading-none tracking-tight lg:text-[1.75rem]">
-              CF <span className="text-accent">Closet</span>
+              CF <span className="text-accent-strong">Closet</span>
             </span>
             <span className="mt-0.5 hidden text-[0.5625rem] tracking-[0.22em] text-muted-foreground uppercase lg:block">
               {BRAND.descriptor}
@@ -98,8 +98,8 @@ export function Header() {
                 >
                   <button
                     className={cn(
-                      "flex items-center gap-1 px-3 py-2 text-sm transition-colors hover:text-accent",
-                      openMenu === item.label && "text-accent",
+                      "flex items-center gap-1 px-3 py-2 text-sm transition-colors hover:text-accent-strong",
+                      openMenu === item.label && "text-accent-strong",
                     )}
                   >
                     {item.label}
@@ -124,7 +124,7 @@ export function Header() {
                   key={item.label}
                   to={item.to!}
                   className={cn(
-                    "px-3 py-2 text-sm transition-colors hover:text-accent",
+                    "px-3 py-2 text-sm transition-colors hover:text-accent-strong",
                     item.accent && "text-destructive",
                   )}
                 >
@@ -199,7 +199,7 @@ export function Header() {
           <div className="absolute inset-y-0 left-0 flex w-[85%] max-w-sm flex-col bg-background">
             <div className="flex h-16 items-center justify-between border-b border-border px-4">
               <span className="font-display text-xl">
-                CF <span className="text-accent">Closet</span>
+                CF <span className="text-accent-strong">Closet</span>
               </span>
               <button onClick={() => setMobileOpen(false)} aria-label="Fechar menu">
                 <X className="h-5 w-5" />
@@ -251,7 +251,7 @@ export function Footer() {
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <span className="font-display text-2xl">
-              CF <span className="text-accent">Closet</span>
+              CF <span className="text-accent-strong">Closet</span>
             </span>
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted-foreground">
               {BRAND.name} | {BRAND.descriptor}. {BRAND.slogan}. {BRAND.promise}.
@@ -261,7 +261,7 @@ export function Footer() {
                 href={BRAND.instagram}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-2 text-sm hover:text-accent"
+                className="flex items-center gap-2 text-sm hover:text-accent-strong"
               >
                 <AtSign className="h-4 w-4" /> {BRAND.handle}
               </a>
@@ -269,7 +269,7 @@ export function Footer() {
                 href={BRAND.threads}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-2 text-sm hover:text-accent"
+                className="flex items-center gap-2 text-sm hover:text-accent-strong"
               >
                 <MessagesSquare className="h-4 w-4" /> Threads · {BRAND.handle}
               </a>
@@ -281,7 +281,7 @@ export function Footer() {
             <ul className="mt-4 space-y-2.5 text-sm">
               {CATEGORIES.map((c) => (
                 <li key={c.slug}>
-                  <Link to={`/categoria/${c.slug}`} className="hover:text-accent">
+                  <Link to={`/categoria/${c.slug}`} className="hover:text-accent-strong">
                     {c.label}
                   </Link>
                 </li>
@@ -297,7 +297,7 @@ export function Footer() {
               <li>Frete grátis acima de R$ 299</li>
               <li>Parcele em até 6x sem juros</li>
               <li>
-                <Link to="/minha-conta" className="hover:text-accent">
+                <Link to="/minha-conta" className="hover:text-accent-strong">
                   Meus pedidos
                 </Link>
               </li>

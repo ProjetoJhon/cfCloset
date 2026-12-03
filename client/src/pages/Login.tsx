@@ -38,7 +38,7 @@ export default function Login() {
       </div>
 
       <div className="mx-auto w-full max-w-sm">
-        <p className="eyebrow text-accent">CF Closet</p>
+        <p className="eyebrow text-accent-strong">CF Closet</p>
         <h1 className="mt-2 font-display text-3xl lg:text-4xl">Bem-vinda de volta</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Entre para acompanhar seus pedidos e finalizar compras mais rápido.
@@ -61,7 +61,7 @@ export default function Login() {
 
         <p className="mt-5 text-center text-sm text-muted-foreground">
           Ainda não tem conta?{" "}
-          <Link to="/cadastro" className="text-foreground underline hover:text-accent">
+          <Link to="/cadastro" className="text-foreground underline hover:text-accent-strong">
             Criar conta
           </Link>
         </p>

@@ -18,7 +18,7 @@ export default function Search() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-12">
       <nav className="mb-5 flex items-center gap-2 text-xs text-muted-foreground">
-        <Link to="/" className="hover:text-accent">Início</Link>
+        <Link to="/" className="hover:text-accent-strong">Início</Link>
         <span>/</span>
         <span className="text-foreground">Busca</span>
       </nav>

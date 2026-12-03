@@ -123,7 +123,7 @@ export default function Checkout() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
-      <button onClick={() => navigate("/")} className="mb-6 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-accent">
+      <button onClick={() => navigate("/")} className="mb-6 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-accent-strong">
         <ArrowLeft className="h-3.5 w-3.5" /> Continuar comprando
       </button>
 
@@ -243,7 +243,7 @@ export default function Checkout() {
             )}
 
             <div className="mt-4 flex items-start gap-2.5 border border-border bg-card p-3.5 text-xs text-muted-foreground">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" />
               <p>
                 Você será levado para a página segura do provedor para digitar os dados do pagamento.
                 A CF Closet não recebe, não vê e não armazena o número do seu cartão.
@@ -290,7 +290,7 @@ export default function Checkout() {
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Frete</dt>
-                <dd>{data && data.shippingCents === 0 ? <span className="text-accent">Grátis</span> : brl(data?.shippingCents ?? 0)}</dd>
+                <dd>{data && data.shippingCents === 0 ? <span className="text-accent-strong">Grátis</span> : brl(data?.shippingCents ?? 0)}</dd>
               </div>
               <div className="flex justify-between border-t border-border pt-2 text-base font-semibold">
                 <dt>Total</dt>

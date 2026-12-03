@@ -20,7 +20,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <header className="bg-ink text-ivory">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6">
           <Link to="/" className="font-display text-xl tracking-tight">
-            CF <span className="text-accent">Closet</span>
+            CF <span className="text-accent-strong">Closet</span>
           </Link>
           <span className="border-l border-ivory/20 pl-4 text-[10px] tracking-[0.22em] text-ivory/60 uppercase">
             Painel da loja
@@ -29,10 +29,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <span className="hidden text-xs text-ivory/60 sm:block">
               {user?.email} · {isMaster ? "master" : "admin"}
             </span>
-            <Link to="/" className="flex items-center gap-1.5 text-xs text-ivory/80 hover:text-accent">
+            <Link to="/" className="flex items-center gap-1.5 text-xs text-ivory/80 hover:text-accent-strong">
               <Store className="h-3.5 w-3.5" /> Ver loja
             </Link>
-            <button onClick={() => void logout()} className="flex items-center gap-1.5 text-xs text-ivory/80 hover:text-accent">
+            <button onClick={() => void logout()} className="flex items-center gap-1.5 text-xs text-ivory/80 hover:text-accent-strong">
               <LogOut className="h-3.5 w-3.5" /> Sair
             </button>
           </div>
