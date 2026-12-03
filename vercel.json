@@ -1,0 +1,25 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "pnpm build:web",
+  "outputDirectory": "dist/public",
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/index.html",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    }
+  ],
+  "rewrites": [
+    { "source": "/trpc/(.*)", "destination": "/api/handler?__path=/trpc/$1" },
+    { "source": "/api/((?!handler$).*)", "destination": "/api/handler?__path=/api/$1" },
+    { "source": "/app-storage/(.*)", "destination": "/api/handler?__path=/app-storage/$1" },
+    { "source": "/((?!api/|trpc/|app-storage/).*)", "destination": "/index.html" }
+  ]
+}

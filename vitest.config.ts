@@ -19,6 +19,7 @@ export default defineConfig({
     root: import.meta.dirname,
     environment: "node",
     include: [
+      "api/**/*.test.ts",
       "client/src/**/*.test.{ts,tsx}",
       "server/**/*.test.ts",
       "shared/**/*.test.ts",

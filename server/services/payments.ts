@@ -16,15 +16,17 @@
 //  5. A transição pending → paid é feita com guarda no SQL, então dois webhooks
 //     simultâneos não baixam estoque duas vezes.
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { createRequire } from "node:module";
 import { outboundFetch } from "../_core/fetch";
 
-// `_core/env` valida DATABASE_URL no momento do import. Carregá-lo de forma
-// preguiçosa mantém este módulo importável em teste unitário (o router é
-// importado por server/routers.test.ts, que não tem banco).
-const requireCore = createRequire(import.meta.url);
-function coreEnv(): typeof import("../_core/env").env {
-  return (requireCore("../_core/env") as typeof import("../_core/env")).env;
+/** Lê segredos em tempo de chamada (sem importar `_core/env` no topo nem usar
+ *  `createRequire`, mantendo compatibilidade tanto com testes unitários sem
+ *  `DATABASE_URL` quanto com o bundle serverless da Vercel). */
+function readSecret(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Missing secret: ${name}. Configure it in environment variables.`);
+  }
+  return value;
 }
 
 export type Provider = "mercadopago" | "stripe";
@@ -66,7 +68,7 @@ export function isConfigured(provider: Provider): boolean {
 
 function secretOrNull(name: string): string | null {
   try {
-    return coreEnv().secret(name);
+    return readSecret(name);
   } catch {
     return null;
   }
@@ -75,7 +77,7 @@ function secretOrNull(name: string): string | null {
 // ── Mercado Pago ────────────────────────────────────────────────────────────
 
 export async function createMercadoPagoCheckout(req: CheckoutRequest): Promise<CheckoutResult> {
-  const token = coreEnv().secret("MERCADOPAGO_ACCESS_TOKEN");
+  const token = readSecret("MERCADOPAGO_ACCESS_TOKEN");
   const body = {
     items: req.lines.map((l) => ({
       title: l.name.slice(0, 250),
@@ -123,7 +125,7 @@ export async function createMercadoPagoCheckout(req: CheckoutRequest): Promise<C
 
 /** Confirma o pagamento consultando a API (fonte da verdade). */
 export async function fetchMercadoPagoPayment(paymentId: string) {
-  const token = coreEnv().secret("MERCADOPAGO_ACCESS_TOKEN");
+  const token = readSecret("MERCADOPAGO_ACCESS_TOKEN");
   const res = await outboundFetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(paymentId)}`, {
     headers: { Authorization: `Bearer ${token}` },
     timeoutMs: 20_000,
@@ -173,7 +175,7 @@ export function verifyMercadoPagoSignature(input: {
 // ── Stripe ──────────────────────────────────────────────────────────────────
 
 export async function createStripeCheckout(req: CheckoutRequest): Promise<CheckoutResult> {
-  const key = coreEnv().secret("STRIPE_SECRET_KEY");
+  const key = readSecret("STRIPE_SECRET_KEY");
   const form = new URLSearchParams();
   form.set("mode", "payment");
   form.set("success_url", req.successUrl);
@@ -217,7 +219,7 @@ export async function createStripeCheckout(req: CheckoutRequest): Promise<Checko
 }
 
 export async function fetchStripeSession(sessionId: string) {
-  const key = coreEnv().secret("STRIPE_SECRET_KEY");
+  const key = readSecret("STRIPE_SECRET_KEY");
   const res = await outboundFetch(
     `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`,
     { headers: { Authorization: `Bearer ${key}` }, timeoutMs: 20_000 },

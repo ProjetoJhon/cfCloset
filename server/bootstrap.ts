@@ -10,17 +10,22 @@
 // Os imports são DINÂMICOS de propósito: este módulo é carregado junto com o
 // router, e um import estático de `_core/db` abriria uma conexão (e exigiria
 // DATABASE_URL) no momento em que qualquer teste importa o router.
-let started = false;
+let bootstrapPromise: Promise<void> | null = null;
 
-export function ensureMasterAccount(): void {
-  if (started) return;
-  started = true;
+/**
+ * Garante a criação/sincronização da conta master a partir das variáveis
+ * `MASTER_EMAIL` e `MASTER_PASSWORD`. Retorna uma Promise memoizada por
+ * instância para que ambientes serverless (Vercel) possam aguardá-la antes
+ * do encerramento da invocação.
+ */
+export function ensureMasterAccount(): Promise<void> {
+  if (bootstrapPromise) return bootstrapPromise;
 
   const email = process.env.MASTER_EMAIL?.trim().toLowerCase();
   const password = process.env.MASTER_PASSWORD;
-  if (!email || !password) return;
+  if (!email || !password) return Promise.resolve();
 
-  void (async () => {
+  bootstrapPromise = (async () => {
     try {
       const [{ eq }, { hash, compare }, { db }, { users }] = await Promise.all([
         import("drizzle-orm"),
@@ -53,8 +58,11 @@ export function ensureMasterAccount(): void {
         console.log(`[bootstrap] conta master sincronizada para ${email}`);
       }
     } catch (e) {
+      bootstrapPromise = null;
       // eslint-disable-next-line no-console
       console.error("[bootstrap] falha ao preparar a conta master", e);
     }
   })();
+
+  return bootstrapPromise;
 }
