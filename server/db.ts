@@ -144,6 +144,16 @@ export async function deleteProduct(id: string) {
   return row ?? null;
 }
 
+/** Exclusão em lote. Devolve quantos itens existiam e foram removidos. */
+export async function deleteProducts(ids: string[]) {
+  if (ids.length === 0) return { deleted: 0 };
+  const rows = await db
+    .delete(products)
+    .where(inArray(products.id, ids))
+    .returning({ id: products.id });
+  return { deleted: rows.length };
+}
+
 // ── Pedidos ─────────────────────────────────────────────────────────────────
 
 export interface NewOrderItem {

@@ -64,6 +64,7 @@ pnpm db:generate  # gera migration a partir do schema
 pnpm db:migrate   # aplica migrations
 pnpm master:create "Nome completo" email@exemplo.com "senha"  # cria/atualiza a conta master
 pnpm check:profile  # testa cadastro, perfil, senha e cartões pela API real
+pnpm check:products # testa criar/editar/excluir em lote e a permissão master
 ```
 
 Conta master: `pnpm master:create` é idempotente. Sem `MASTER_EMAIL` /
@@ -84,8 +85,12 @@ quando todas as verificações passam.
 ## Papéis de acesso
 
 - `user` — cliente da loja
-- `admin` — catálogo e pedidos
-- `master` — tudo, incluindo alterar o papel de outras contas
+- `admin` — visão geral e pedidos
+- `master` — tudo, incluindo **gestão de produtos** (criar, editar, excluir e seleção em lote) e alterar o papel de outras contas
+
+A página `/admin/produtos` é exclusiva do master. Ela lista todo o catálogo e
+permite incluir novos itens, abrir qualquer produto para edição (nome, preço,
+estoque, imagens, selos…), excluir um item ou marcar vários e excluir em lote.
 
 ## Deploy
 

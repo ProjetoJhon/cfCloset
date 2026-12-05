@@ -550,7 +550,7 @@ const adminRouter = router({
 
   products: staffProcedure.query(() => q.listAllProductsAdmin()),
 
-  createProduct: staffProcedure.input(productInputSchema).mutation(async ({ input }) => {
+  createProduct: masterProcedure.input(productInputSchema).mutation(async ({ input }) => {
     try {
       return await q.createProduct({ ...input, compareAtCents: input.compareAtCents ?? null });
     } catch (e) {
@@ -559,7 +559,7 @@ const adminRouter = router({
     }
   }),
 
-  updateProduct: staffProcedure
+  updateProduct: masterProcedure
     .input(productInputSchema.partial().extend({ id: z.uuid() }))
     .mutation(async ({ input }) => {
       const { id, ...rest } = input;
@@ -573,11 +573,21 @@ const adminRouter = router({
       }
     }),
 
-  deleteProduct: staffProcedure.input(z.object({ id: z.uuid() })).mutation(async ({ input }) => {
+  deleteProduct: masterProcedure.input(z.object({ id: z.uuid() })).mutation(async ({ input }) => {
     const row = await q.deleteProduct(input.id);
     if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Produto não encontrado." });
     return { ok: true };
   }),
+
+  deleteProducts: masterProcedure
+    .input(z.object({ ids: z.array(z.uuid()).min(1, "Selecione ao menos um item.").max(100) }))
+    .mutation(async ({ input }) => {
+      const result = await q.deleteProducts(input.ids);
+      if (result.deleted === 0) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Nenhum dos itens selecionados foi encontrado." });
+      }
+      return result;
+    }),
 
   orders: staffProcedure.query(() => q.listAllOrders()),
 

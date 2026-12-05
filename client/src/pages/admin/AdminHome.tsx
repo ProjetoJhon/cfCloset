@@ -1,11 +1,14 @@
 import { Link } from "wouter";
 import { Package, ShoppingCart, Users, TrendingUp, AlertTriangle, ArrowRight } from "lucide-react";
 import { trpc } from "@/_core/trpc";
+import { useAuth } from "@/_core/useAuth";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { brl, ORDER_STATUS_LABEL } from "@shared/catalog";
 import { cn } from "@/lib/utils";
 
 export default function AdminHome() {
+  const { user } = useAuth();
+  const isMaster = user?.role === "master";
   const stats = trpc.admin.stats.useQuery();
   const orders = trpc.admin.orders.useQuery();
   const products = trpc.admin.products.useQuery();
@@ -83,9 +86,11 @@ export default function AdminHome() {
         <section className="border border-border bg-card">
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <h2 className="font-display text-xl">Estoque baixo</h2>
-            <Link to="/admin/produtos" className="text-xs text-muted-foreground hover:text-accent-strong">
-              Gerenciar
-            </Link>
+            {isMaster && (
+              <Link to="/admin/produtos" className="text-xs text-muted-foreground hover:text-accent-strong">
+                Gerenciar
+              </Link>
+            )}
           </div>
           {lowStock.length === 0 ? (
             <div className="px-5 py-12 text-center">

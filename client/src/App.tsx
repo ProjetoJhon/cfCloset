@@ -72,7 +72,7 @@ function MasterOnly({ children }: { children: React.ReactNode }) {
       <main className="mx-auto max-w-md px-4 py-24 text-center">
         <h1 className="font-display text-3xl">Só para o master</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          A gestão de papéis é exclusiva da conta master.
+          Esta área é exclusiva da conta master da loja.
         </p>
         <Button asChild className="mt-6">
           <Link to="/admin">Voltar ao painel</Link>
@@ -145,7 +145,7 @@ export default function App() {
           <StaffOnly><AdminHome /></StaffOnly>
         </Route>
         <Route path="/admin/produtos">
-          <StaffOnly><AdminProducts /></StaffOnly>
+          <MasterOnly><AdminProducts /></MasterOnly>
         </Route>
         <Route path="/admin/pedidos">
           <StaffOnly><AdminOrders /></StaffOnly>

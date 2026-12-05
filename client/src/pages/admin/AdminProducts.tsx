@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Plus, Pencil, Trash2, X, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Plus, Pencil, Trash2, X, Search, Store } from "lucide-react";
 import { trpc } from "@/_core/trpc";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
@@ -63,6 +63,7 @@ export default function AdminProducts() {
   const create = trpc.admin.createProduct.useMutation();
   const update = trpc.admin.updateProduct.useMutation();
   const remove = trpc.admin.deleteProduct.useMutation();
+  const removeMany = trpc.admin.deleteProducts.useMutation();
 
   const [editing, setEditing] = useState<ProductRow | null>(null);
   const [isNew, setIsNew] = useState(false);
@@ -73,6 +74,9 @@ export default function AdminProducts() {
   const [busy, setBusy] = useState(false);
   const [term, setTerm] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<ProductRow | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [confirmBulk, setConfirmBulk] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   function openNew() {
     setForm(EMPTY);
@@ -132,15 +136,70 @@ export default function AdminProducts() {
       await remove.mutateAsync({ id: confirmDelete.id });
       await utils.admin.products.invalidate();
       await utils.admin.stats.invalidate();
+      setSelected((current) => {
+        const next = new Set(current);
+        next.delete(confirmDelete.id);
+        return next;
+      });
       setConfirmDelete(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível excluir.");
     }
   }
 
+  async function doBulkDelete() {
+    if (selected.size === 0) return;
+    setError(null);
+    setBulkBusy(true);
+    try {
+      await removeMany.mutateAsync({ ids: [...selected] });
+      await utils.admin.products.invalidate();
+      await utils.admin.stats.invalidate();
+      setSelected(new Set());
+      setConfirmBulk(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível excluir os itens.");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   const rows = (list.data ?? []).filter(
     (p) => !term || p.name.toLowerCase().includes(term.toLowerCase()) || p.slug.includes(term.toLowerCase()),
   );
+
+  const allVisibleSelected = rows.length > 0 && rows.every((p) => selected.has(p.id));
+
+  // Se um item deixar de existir (exclusão em outra aba), tira o id da seleção.
+  useEffect(() => {
+    if (!list.data) return;
+    const alive = new Set(list.data.map((p) => p.id));
+    setSelected((current) => {
+      const next = new Set([...current].filter((id) => alive.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [list.data]);
+
+  function toggleOne(id: string) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAllVisible() {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (allVisibleSelected) {
+        for (const p of rows) next.delete(p.id);
+      } else {
+        for (const p of rows) next.add(p.id);
+      }
+      return next;
+    });
+  }
 
   const showForm = isNew || editing !== null;
 
@@ -150,7 +209,7 @@ export default function AdminProducts() {
         <div>
           <h1 className="font-display text-3xl">Produtos</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {list.data?.length ?? 0} itens no catálogo · inserir, editar e excluir
+            {list.data?.length ?? 0} itens no catálogo · inserir, editar, excluir e selecionar vários
           </p>
         </div>
         <Button onClick={openNew}>
@@ -168,6 +227,29 @@ export default function AdminProducts() {
         />
       </div>
 
+      {selected.size > 0 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-border bg-card px-4 py-3">
+          <p className="text-sm">
+            <strong>{selected.size}</strong>{" "}
+            {selected.size === 1 ? "item selecionado" : "itens selecionados"}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => setSelected(new Set())}>
+              Limpar seleção
+            </Button>
+            <Button variant="destructive" size="sm" onClick={() => setConfirmBulk(true)}>
+              <Trash2 className="mr-2 h-4 w-4" /> Excluir selecionados
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {error && !showForm && !confirmDelete && !confirmBulk && (
+        <p className="mt-4 border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+
       {list.isLoading ? (
         <p className="py-16 text-center text-sm text-muted-foreground">Carregando catálogo…</p>
       ) : rows.length === 0 ? (
@@ -184,9 +266,18 @@ export default function AdminProducts() {
         </div>
       ) : (
         <div className="mt-6 overflow-x-auto border border-border bg-card">
-          <table className="w-full min-w-[720px] text-sm">
+          <table className="w-full min-w-[820px] text-sm">
             <thead>
               <tr className="border-b border-border text-left text-[0.625rem] tracking-[0.14em] text-muted-foreground uppercase">
+                <th className="w-10 px-4 py-3">
+                  <input
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    onChange={toggleAllVisible}
+                    aria-label="Selecionar todos os itens visíveis"
+                    className="h-4 w-4 accent-[var(--primary)]"
+                  />
+                </th>
                 <th className="px-4 py-3 font-medium">Produto</th>
                 <th className="px-4 py-3 font-medium">Categoria</th>
                 <th className="px-4 py-3 font-medium">Preço</th>
@@ -197,12 +288,31 @@ export default function AdminProducts() {
             </thead>
             <tbody className="divide-y divide-border">
               {rows.map((p) => (
-                <tr key={p.id} className="hover:bg-secondary/40">
+                <tr
+                  key={p.id}
+                  className={cn("hover:bg-secondary/40", selected.has(p.id) && "bg-secondary/60")}
+                >
+                  <td className="px-4 py-3">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(p.id)}
+                      onChange={() => toggleOne(p.id)}
+                      aria-label={`Selecionar ${p.name}`}
+                      className="h-4 w-4 accent-[var(--primary)]"
+                    />
+                  </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <img src={p.imageUrl} alt="" className="h-12 w-10 shrink-0 object-cover" />
                       <div className="min-w-0">
-                        <p className="truncate font-medium">{p.name}</p>
+                        <button
+                          type="button"
+                          onClick={() => openEdit(p)}
+                          className="block max-w-full truncate text-left font-medium hover:text-accent-strong"
+                          title="Editar este produto"
+                        >
+                          {p.name}
+                        </button>
                         <p className="truncate font-mono text-[0.625rem] text-muted-foreground">{p.slug}</p>
                       </div>
                     </div>
@@ -230,6 +340,16 @@ export default function AdminProducts() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1">
+                      <a
+                        href={`/produto/${p.slug}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="p-2 hover:text-accent-strong"
+                        aria-label="Ver na loja"
+                        title="Ver na loja"
+                      >
+                        <Store className="h-4 w-4" />
+                      </a>
                       <button onClick={() => openEdit(p)} className="p-2 hover:text-accent-strong" aria-label="Editar">
                         <Pencil className="h-4 w-4" />
                       </button>
@@ -408,6 +528,27 @@ export default function AdminProducts() {
             <div className="mt-5 flex justify-end gap-2">
               <Button variant="outline" onClick={() => setConfirmDelete(null)}>Cancelar</Button>
               <Button variant="destructive" onClick={() => void doDelete()}>Excluir</Button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Confirmação de exclusão em lote */}
+      {confirmBulk && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4">
+          <div className="w-full max-w-sm border border-border bg-background p-6">
+            <h2 className="font-display text-xl">
+              Excluir {selected.size} {selected.size === 1 ? "item" : "itens"}?
+            </h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Os itens selecionados saem do catálogo. Pedidos antigos mantêm o registro das peças.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setConfirmBulk(false)} disabled={bulkBusy}>
+                Cancelar
+              </Button>
+              <Button variant="destructive" onClick={() => void doBulkDelete()} disabled={bulkBusy}>
+                {bulkBusy ? "Excluindo…" : "Excluir selecionados"}
+              </Button>
             </div>
           </div>
         </div>

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 const TABS = [
   { to: "/admin", label: "Visão geral", icon: LayoutDashboard, exact: true },
-  { to: "/admin/produtos", label: "Produtos", icon: Package },
+  { to: "/admin/produtos", label: "Produtos", icon: Package, masterOnly: true },
   { to: "/admin/pedidos", label: "Pedidos", icon: ShoppingCart },
   { to: "/admin/usuarios", label: "Usuários", icon: Users, masterOnly: true },
 ];
