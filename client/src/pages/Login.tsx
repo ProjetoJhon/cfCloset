@@ -31,7 +31,7 @@ export default function Login() {
     <main className="mx-auto grid min-h-[70vh] max-w-5xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-2">
       <div className="hidden lg:block">
         <img
-          src="/products/DgYsN6CiQRl.jpg"
+          src="/products/logo-nova.jpg"
           alt="CF Closet"
           className="aspect-[4/5] w-full object-cover"
         />
