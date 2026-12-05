@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { trpc } from "./trpc";
-import type { SessionUser } from "@shared/types";
+import type { SessionUser, SignupResult } from "@shared/types";
 import { requestStorageAccessIfEmbedded } from "./storage-access";
 
 // Frontend auth seam. Wraps the tRPC auth router so pages consume a single
@@ -10,7 +10,7 @@ interface AuthContextValue {
   user: SessionUser | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  signup: (email: string, password: string, name?: string) => Promise<void>;
+  signup: (email: string, password: string, name?: string) => Promise<SignupResult>;
   logout: () => Promise<void>;
 }
 
@@ -34,8 +34,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       signup: async (email, password, name) => {
         await requestStorageAccessIfEmbedded();
-        await signupM.mutateAsync({ email, password, name });
+        const result = await signupM.mutateAsync({ email, password, name });
         await utils.auth.me.invalidate();
+        return result;
       },
       logout: async () => {
         await requestStorageAccessIfEmbedded();

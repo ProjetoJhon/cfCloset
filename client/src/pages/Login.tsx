@@ -4,6 +4,8 @@ import { useAuth } from "@/_core/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { errorMessage } from "@/lib/errors";
+import { LoginArt } from "./Signup";
 
 export default function Login() {
   const { login, user } = useAuth();
@@ -15,11 +17,19 @@ export default function Login() {
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    if (!email.trim()) {
+      setError("Informe o e-mail da sua conta.");
+      return;
+    }
+    if (!password) {
+      setError("Informe sua senha.");
+      return;
+    }
     setBusy(true);
     try {
-      await login(email, password);
+      await login(email.trim(), password);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Não foi possível entrar.");
+      setError(errorMessage(err, "Não foi possível entrar. Tente novamente."));
     } finally {
       setBusy(false);
     }
@@ -29,13 +39,7 @@ export default function Login() {
 
   return (
     <main className="mx-auto grid min-h-[70vh] max-w-5xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-2">
-      <div className="hidden lg:block">
-        <img
-          src="/products/logo-nova.jpg"
-          alt="CF Closet"
-          className="aspect-[4/5] w-full object-cover"
-        />
-      </div>
+      <LoginArt />
 
       <div className="mx-auto w-full max-w-sm">
         <p className="eyebrow text-accent-strong">CF Closet</p>
@@ -47,13 +51,37 @@ export default function Login() {
         <form onSubmit={onSubmit} className="mt-7 space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="email">E-mail</Label>
-            <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+            <Input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoComplete="email"
+            />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="password">Senha</Label>
-            <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+            <Input
+              id="password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              autoComplete="current-password"
+            />
           </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && (
+            <div className="space-y-1">
+              <p className="text-sm text-destructive">{error}</p>
+              <p className="text-sm text-muted-foreground">
+                Ainda não tem conta?{" "}
+                <Link to="/cadastro" className="text-foreground underline hover:text-accent-strong">
+                  Criar agora
+                </Link>
+              </p>
+            </div>
+          )}
           <Button type="submit" className="w-full" size="lg" disabled={busy}>
             {busy ? "Entrando…" : "Entrar"}
           </Button>

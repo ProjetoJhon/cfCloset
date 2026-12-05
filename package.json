@@ -17,7 +17,8 @@
     "db:migrate": "drizzle-kit migrate",
     "master:create": "tsx scripts/create-master.ts",
     "check:profile": "tsx scripts/profile-check.ts",
-    "check:products": "tsx scripts/products-admin-check.ts"
+    "check:products": "tsx scripts/products-admin-check.ts",
+    "check:errors": "tsx scripts/errors-check.ts"
   },
   "dependencies": {
     "@hono/node-server": "2.0.11",
@@ -37,6 +38,7 @@
     "hono": "4.12.31",
     "jose": "6.2.3",
     "lucide-react": "1.25.0",
+    "nodemailer": "7.0.11",
     "pg": "8.22.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
@@ -48,6 +50,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "4.3.3",
     "@types/node": "26.6.11",
+    "@types/nodemailer": "8.0.2",
     "@types/pg": "8.20.0",
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.3",

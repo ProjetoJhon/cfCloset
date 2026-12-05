@@ -101,6 +101,29 @@ export const savedCards = pgTable(
   ],
 );
 
+/** Confirmação de e-mail do cadastro. O cadastro já libera o acesso na hora —
+ *  esta tabela serve para o cliente confirmar que o endereço é dele e para o
+ *  painel mostrar "e-mail confirmado". Guardamos só o HASH do token: o link
+ *  enviado por e-mail é a única cópia do valor em texto puro. */
+export const emailVerifications = pgTable(
+  "email_verifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("email_verifications_user_idx").on(t.userId),
+    index("email_verifications_email_idx").on(t.email),
+  ],
+);
+
 /** Catálogo. `category` = roupas | calcados · `audience` = feminino | masculino |
  *  infantil | unissex. Preços em centavos (inteiro) — nunca float para dinheiro. */
 export const products = pgTable(

@@ -1,10 +1,19 @@
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
 // Toda query de catálogo vive aqui; toda query de pedido é escopada por dono
 // quando quem chama é um cliente (o router decide o escopo e passa o userId).
-import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { atomic, db } from "./_core/db.js";
-import { orderItems, orders, paymentEvents, products, profiles, savedCards, users } from "../drizzle/schema.js";
+import {
+  emailVerifications,
+  orderItems,
+  orders,
+  paymentEvents,
+  products,
+  profiles,
+  savedCards,
+  users,
+} from "../drizzle/schema.js";
 
 export type Product = typeof products.$inferSelect;
 export type Order = typeof orders.$inferSelect;
@@ -434,6 +443,84 @@ export async function getUserPasswordHash(userId: string) {
 
 export async function setUserPasswordHash(userId: string, passwordHash: string) {
   await db.update(users).set({ passwordHash }).where(eq(users.id, userId));
+}
+
+// ── Confirmação de e-mail ──────────────────────────────────────────────────
+// O acesso já é liberado no cadastro. O token abaixo só prova que a pessoa
+// recebeu o e-mail; fica guardado como hash para que um vazamento do banco não
+// permita confirmar endereços alheios.
+
+const EMAIL_VERIFICATION_TTL_MS = 48 * 60 * 60 * 1000; // 48 horas
+
+export function hashEmailVerificationToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+/** Cria um link novo e invalida os anteriores ainda pendentes do mesmo usuário. */
+export async function createEmailVerification(userId: string, email: string) {
+  await db
+    .delete(emailVerifications)
+    .where(and(eq(emailVerifications.userId, userId), isNull(emailVerifications.verifiedAt)));
+
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS);
+  await db.insert(emailVerifications).values({
+    userId,
+    email: email.toLowerCase(),
+    tokenHash: hashEmailVerificationToken(token),
+    expiresAt,
+  });
+  return { token, expiresAt };
+}
+
+export type EmailVerificationResult =
+  | { status: "verified"; email: string; userId: string }
+  | { status: "already"; email: string; userId: string }
+  | { status: "expired"; email: string; userId: string }
+  | { status: "not_found" };
+
+/** Marca o e-mail como confirmado. Idempotente: abrir o link duas vezes não é
+ *  erro. */
+export async function consumeEmailVerification(token: string): Promise<EmailVerificationResult> {
+  const tokenHash = hashEmailVerificationToken(token);
+  const [row] = await db
+    .select()
+    .from(emailVerifications)
+    .where(eq(emailVerifications.tokenHash, tokenHash))
+    .limit(1);
+  if (!row) return { status: "not_found" };
+  if (row.verifiedAt) return { status: "already", email: row.email, userId: row.userId };
+  if (row.expiresAt.getTime() < Date.now()) {
+    return { status: "expired", email: row.email, userId: row.userId };
+  }
+
+  const [updated] = await db
+    .update(emailVerifications)
+    .set({ verifiedAt: new Date() })
+    .where(and(eq(emailVerifications.id, row.id), isNull(emailVerifications.verifiedAt)))
+    .returning({ email: emailVerifications.email, userId: emailVerifications.userId });
+
+  // Outra requisição confirmou primeiro: devolve o mesmo resultado positivo.
+  if (!updated) return { status: "already", email: row.email, userId: row.userId };
+  return { status: "verified", email: updated.email, userId: updated.userId };
+}
+
+export async function getEmailVerificationStatus(userId: string) {
+  const [row] = await db
+    .select({
+      email: emailVerifications.email,
+      verifiedAt: emailVerifications.verifiedAt,
+      expiresAt: emailVerifications.expiresAt,
+    })
+    .from(emailVerifications)
+    .where(eq(emailVerifications.userId, userId))
+    .orderBy(desc(emailVerifications.createdAt))
+    .limit(1);
+  return {
+    verified: Boolean(row?.verifiedAt),
+    email: row?.email ?? null,
+    expiresAt: row?.expiresAt ?? null,
+  };
 }
 
 // ── Cartões salvos (referência do cliente) ──────────────────────────────────

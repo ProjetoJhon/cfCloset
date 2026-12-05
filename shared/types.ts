@@ -10,3 +10,13 @@ export interface SessionUser {
   name: string | null;
   role: UserRole;
 }
+
+/** Resultado do cadastro. `welcomeEmail` diz se o e-mail de boas-vindas saiu e,
+ *  em desenvolvimento, traz o link de confirmação para testar sem provedor. */
+export interface SignupResult extends SessionUser {
+  welcomeEmail?: {
+    sent: boolean;
+    provider: string;
+    previewUrl?: string;
+  };
+}

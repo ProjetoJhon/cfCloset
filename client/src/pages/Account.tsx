@@ -4,8 +4,10 @@ import {
   CreditCard,
   Lock,
   LogOut,
+  Mail,
   MapPin,
   Package,
+  RefreshCw,
   ShieldCheck,
   Star,
   Trash2,
@@ -18,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { brl, ORDER_STATUS_LABEL } from "@shared/catalog";
 import { cn } from "@/lib/utils";
+import { errorMessage } from "@/lib/errors";
 
 type ProfileForm = {
   name: string;
@@ -128,12 +131,16 @@ export default function Account() {
   const profile = trpc.profile.get.useQuery(undefined, { enabled: Boolean(user) });
   const orders = trpc.orders.mine.useQuery(undefined, { enabled: Boolean(user) });
   const cards = trpc.cards.list.useQuery(undefined, { enabled: Boolean(user) });
+  const emailStatus = trpc.auth.emailStatus.useQuery(undefined, { enabled: Boolean(user) });
 
   const updateProfile = trpc.profile.update.useMutation();
   const changePassword = trpc.auth.changePassword.useMutation();
   const createCard = trpc.cards.create.useMutation();
   const removeCard = trpc.cards.remove.useMutation();
   const setDefaultCard = trpc.cards.setDefault.useMutation();
+  const resendVerification = trpc.auth.resendVerification.useMutation();
+
+  const [emailMsg, setEmailMsg] = useState<{ ok: boolean; text: string; link?: string } | null>(null);
 
   const [form, setForm] = useState<ProfileForm>(EMPTY_PROFILE);
   const [profileMsg, setProfileMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -272,6 +279,17 @@ export default function Account() {
     }
   }
 
+  async function onResendVerification() {
+    setEmailMsg(null);
+    try {
+      const result = await resendVerification.mutateAsync();
+      await utils.auth.emailStatus.invalidate();
+      setEmailMsg({ ok: result.sent, text: result.message, link: result.previewUrl });
+    } catch (err) {
+      setEmailMsg({ ok: false, text: errorMessage(err, "Não foi possível reenviar o e-mail agora.") });
+    }
+  }
+
   return (
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:py-12">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-6">
@@ -316,6 +334,45 @@ export default function Account() {
           </a>
         ))}
       </nav>
+
+      {emailStatus.data && !emailStatus.data.verified && (
+        <div className="mt-5 border border-accent/40 bg-card px-4 py-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-3">
+              <Mail className="mt-0.5 h-5 w-5 shrink-0 text-accent-strong" />
+              <div className="min-w-0">
+                <p className="text-sm font-medium">Confirme seu e-mail</p>
+                <p className="text-sm text-muted-foreground">
+                  Enviamos um link para <strong className="text-foreground">{emailStatus.data.email}</strong>.
+                  Sua conta já está liberada — a confirmação serve para validar o endereço e receber avisos.
+                </p>
+                {emailMsg && (
+                  <p className={cn("mt-1 text-sm", emailMsg.ok ? "text-accent-strong" : "text-destructive")}>
+                    {emailMsg.text}
+                    {emailMsg.link && (
+                      <>
+                        {" "}
+                        <a href={emailMsg.link} className="break-all underline">
+                          Abrir link de teste
+                        </a>
+                      </>
+                    )}
+                  </p>
+                )}
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void onResendVerification()}
+              disabled={resendVerification.isPending}
+            >
+              <RefreshCw className="mr-2 h-4 w-4" />
+              {resendVerification.isPending ? "Reenviando…" : "Reenviar e-mail"}
+            </Button>
+          </div>
+        </div>
+      )}
 
       <div className="mt-8 space-y-6">
         <Section

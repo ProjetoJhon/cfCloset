@@ -13,6 +13,7 @@ import Order from "./pages/Order";
 import Account from "./pages/Account";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
+import VerifyEmail from "./pages/VerifyEmail";
 import AdminHome from "./pages/admin/AdminHome";
 import AdminProducts from "./pages/admin/AdminProducts";
 import AdminOrders from "./pages/admin/AdminOrders";
@@ -138,6 +139,9 @@ export default function App() {
         </Route>
         <Route path="/cadastro">
           <StoreLayout><Signup /></StoreLayout>
+        </Route>
+        <Route path="/verificar-email">
+          <StoreLayout><VerifyEmail /></StoreLayout>
         </Route>
 
         {/* Painel */}

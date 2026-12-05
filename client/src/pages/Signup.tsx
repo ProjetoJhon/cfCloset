@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { Link, Redirect } from "wouter";
+import { CheckCircle2, Mail } from "lucide-react";
 import { useAuth } from "@/_core/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { errorMessage } from "@/lib/errors";
+import type { SignupResult } from "@shared/types";
 
 export default function Signup() {
   const { signup, user } = useAuth();
@@ -13,38 +16,115 @@ export default function Signup() {
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Evita o <Redirect> disparar no exato instante em que o cadastro dá certo —
+  // queremos mostrar a confirmação e o aviso sobre o e-mail.
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [result, setResult] = useState<SignupResult | null>(null);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
     setConflict(false);
-    if (password.length < 8) {
-      setError("A senha precisa ter ao menos 8 caracteres.");
+
+    const cleanEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError("Informe um e-mail válido, como nome@exemplo.com.");
       return;
     }
+    if (name.trim().length < 2) {
+      setError("Informe seu nome (pelo menos 2 letras).");
+      return;
+    }
+    if (password.length < 8) {
+      setError("A senha precisa ter ao menos 8 caracteres. Use uma combinação de letras e números.");
+      return;
+    }
+
     setBusy(true);
+    setShowSuccess(true);
     try {
-      await signup(email, password, name);
+      const created = await signup(cleanEmail, password, name.trim());
+      setResult(created);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Não foi possível criar a conta.";
+      setShowSuccess(false);
+      const message = errorMessage(err, "Não foi possível criar a conta. Tente novamente.");
       setError(message);
-      setConflict(/já tem conta|already registered/i.test(message));
+      setConflict(/já tem uma conta|já tem conta|already registered/i.test(message));
     } finally {
       setBusy(false);
     }
   }
 
-  if (user) return <Redirect to="/minha-conta" />;
+  if (user && !showSuccess) return <Redirect to="/minha-conta" />;
+
+  if (result) {
+    const sent = result.welcomeEmail?.sent;
+    return (
+      <main className="mx-auto grid min-h-[70vh] max-w-5xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-2">
+        <LoginArt />
+
+        <div className="mx-auto w-full max-w-md">
+          <p className="eyebrow text-accent-strong">CF Closet</p>
+          <h1 className="mt-2 font-display text-3xl lg:text-4xl">Sua conta está pronta!</h1>
+
+          <div className="mt-6 border border-accent/40 bg-card p-5">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-accent-strong" />
+              <div>
+                <p className="font-medium">Acesso liberado</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Você já pode entrar com <strong className="text-foreground">{result.email}</strong> e a
+                  senha que acabou de cadastrar.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 border border-border bg-card p-5">
+            <div className="flex items-start gap-3">
+              <Mail className="mt-0.5 h-5 w-5 shrink-0 text-accent-strong" />
+              <div className="min-w-0">
+                <p className="font-medium">E-mail de boas-vindas</p>
+                {sent ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Enviamos uma mensagem para <strong className="text-foreground">{result.email}</strong>.
+                    Confirme seu e-mail pelo link da mensagem. Se não chegar em alguns minutos, confira a
+                    caixa de spam.
+                  </p>
+                ) : (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Sua conta já está liberada, mas o envio de e-mail ainda não está configurado neste
+                    ambiente. Você pode confirmar depois na página da sua conta.
+                  </p>
+                )}
+                {!sent && result.welcomeEmail?.previewUrl && (
+                  <p className="mt-2 break-all text-xs">
+                    Link de teste:{" "}
+                    <a href={result.welcomeEmail.previewUrl} className="text-accent-strong underline">
+                      {result.welcomeEmail.previewUrl}
+                    </a>
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Button asChild size="lg">
+              <Link to="/minha-conta">Ir para minha conta</Link>
+            </Button>
+            <Button asChild size="lg" variant="outline">
+              <Link to="/">Ver a loja</Link>
+            </Button>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto grid min-h-[70vh] max-w-5xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-2">
-      <div className="hidden lg:block">
-        <img
-          src="/products/DgK4a-yRNq6.jpg"
-          alt="CF Closet"
-          className="aspect-[4/5] w-full object-cover"
-        />
-      </div>
+      <LoginArt />
 
       <div className="mx-auto w-full max-w-sm">
         <p className="eyebrow text-accent-strong">CF Closet</p>
@@ -60,7 +140,14 @@ export default function Signup() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="email">E-mail</Label>
-            <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+            <Input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoComplete="email"
+            />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="password">Senha</Label>
@@ -100,5 +187,18 @@ export default function Signup() {
         </p>
       </div>
     </main>
+  );
+}
+
+/** Imagem de marca compartilhada pelas telas de entrar/cadastrar. */
+export function LoginArt() {
+  return (
+    <div className="hidden aspect-[4/5] items-center justify-center overflow-hidden border border-border bg-secondary p-8 lg:flex">
+      <img
+        src="/products/logo-nova.jpg"
+        alt="CF Closet"
+        className="h-auto max-h-full w-full object-contain"
+      />
+    </div>
   );
 }
