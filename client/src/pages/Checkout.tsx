@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { Lock, ShieldCheck, AlertTriangle, ArrowLeft } from "lucide-react";
 import { trpc } from "@/_core/trpc";
@@ -40,8 +40,29 @@ export default function Checkout() {
   );
   const methods = trpc.orders.paymentMethods.useQuery();
   const checkout = trpc.orders.checkout.useMutation();
+  const profile = trpc.profile.get.useQuery(undefined, { enabled: Boolean(user) });
 
   const data = cartQuery.data;
+
+  // Preenche nome, contato e endereço salvos no perfil. Só entra em campos
+  // vazios, então nunca apaga o que a pessoa acabou de digitar.
+  useEffect(() => {
+    if (!user) return;
+    const p = profile.data?.profile;
+    setForm((f) => ({
+      ...f,
+      name: f.name || user.name || "",
+      email: f.email || user.email,
+      phone: f.phone || p?.phone || "",
+      cep: f.cep || p?.cep || "",
+      street: f.street || p?.street || "",
+      number: f.number || p?.number || "",
+      complement: f.complement || p?.complement || "",
+      district: f.district || p?.district || "",
+      city: f.city || p?.city || "",
+      state: f.state || p?.state || "",
+    }));
+  }, [user, profile.data]);
 
   function set<K extends keyof typeof form>(key: K, value: string) {
     setForm((f) => ({ ...f, [key]: value }));

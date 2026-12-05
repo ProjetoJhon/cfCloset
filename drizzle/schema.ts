@@ -45,6 +45,62 @@ export const files = pgTable(
 // BUSINESS TABLES
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** Configuração interna do app que precisa sobreviver a um deploy. Hoje guarda
+ *  o segredo que assina a sessão: assim uma loja recém-publicada funciona sem
+ *  exigir JWT_SECRET no painel — o valor é gerado uma vez e fica no banco. */
+export const appSecrets = pgTable("app_secrets", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Dados de perfil que não são credenciais. Fica separado de `users` para não
+ *  tocar nas colunas de autenticação do scaffold. Nome e e-mail continuam em
+ *  `users`. */
+export const profiles = pgTable("profiles", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  phone: text("phone").notNull().default(""),
+  document: text("document").notNull().default(""),
+  cep: text("cep").notNull().default(""),
+  street: text("street").notNull().default(""),
+  number: text("number").notNull().default(""),
+  complement: text("complement").notNull().default(""),
+  district: text("district").notNull().default(""),
+  city: text("city").notNull().default(""),
+  state: text("state").notNull().default(""),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Cartões salvos. NUNCA guardamos o número completo nem o CVV: só um rótulo,
+ *  a bandeira e os últimos 4 dígitos (além do token, quando um provedor
+ *  tokenizar o cartão). Sem provedor configurado o cadastro é apenas uma
+ *  referência do cliente — o pagamento continua no checkout hospedado. */
+export const savedCards = pgTable(
+  "saved_cards",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull().default("manual"), // manual | mercadopago | stripe
+    token: text("token").notNull().default(""), // id do cartão no provedor — nunca o PAN
+    label: text("label").notNull().default(""),
+    brand: text("brand").notNull().default(""),
+    last4: text("last4").notNull(),
+    expMonth: integer("exp_month"),
+    expYear: integer("exp_year"),
+    holderName: text("holder_name").notNull().default(""),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("saved_cards_user_idx").on(t.userId),
+    index("saved_cards_token_idx").on(t.provider, t.token),
+  ],
+);
+
 /** Catálogo. `category` = roupas | calcados · `audience` = feminino | masculino |
  *  infantil | unissex. Preços em centavos (inteiro) — nunca float para dinheiro. */
 export const products = pgTable(

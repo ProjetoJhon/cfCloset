@@ -250,7 +250,7 @@ describe("auth.signup", () => {
 
     expect(err).toBeInstanceOf(TRPCError);
     expect((err as TRPCError).code).toBe("CONFLICT");
-    expect((err as TRPCError).message).toMatch(/already registered/i);
+    expect((err as TRPCError).message).toMatch(/já tem conta/i);
     expect((err as TRPCError).message).not.toMatch(/insert into|Failed query|params:|\$2b\$/);
   });
 });

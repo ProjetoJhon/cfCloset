@@ -6,11 +6,13 @@
 //   masterProcedure    — só master: gestão de papéis
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
+import { compare, hash } from "bcryptjs";
 import { router, publicProcedure, protectedProcedure } from "./_core/trpc.js";
 import { authProvider, registerLocalUser, AuthError, EmailTakenError } from "./_core/auth.js";
 import { storageCommit, storageDeleteOwned, storageListByOwner, storagePutUrl, StorageError } from "./_core/storage.js";
 import * as q from "./db.js";
 import type { NewOrderItem, Product } from "./db.js";
+import type { SessionUser } from "../shared/types.js";
 import { paymentsRouter } from "./payments-router.js";
 import { ensureMasterAccount } from "./bootstrap.js";
 import {
@@ -53,35 +55,172 @@ const authRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      let user: SessionUser;
       try {
-        const user = await registerLocalUser(
+        user = await registerLocalUser(
           input.email,
           input.password,
           input.name ?? input.email.split("@")[0],
         );
-        await authProvider().login(ctx.c, input.email, input.password);
-        return user;
       } catch (e: unknown) {
-        if (e instanceof EmailTakenError) throw new TRPCError({ code: "CONFLICT", message: e.message });
+        if (e instanceof EmailTakenError) {
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: "Este e-mail já tem conta. Entre com sua senha.",
+          });
+        }
         throw e;
       }
+
+      try {
+        await authProvider().login(ctx.c, input.email, input.password);
+      } catch (e) {
+        // O insert já foi confirmado; se a sessão não pôde ser criada, remove a
+        // conta para o e-mail não ficar preso (era o bug: 500 DEPOIS do insert).
+        await q.deleteUserById(user.id).catch(() => undefined);
+        throw e;
+      }
+
+      const promoted = await q.promoteSoloUserToMaster(user.id);
+      return promoted ? { ...user, ...promoted } : user;
     }),
 
   login: publicProcedure
     .input(z.object({ email: z.email(), password: z.string() }))
     .mutation(async ({ ctx, input }) => {
+      let user: SessionUser;
       try {
-        return await authProvider().login(ctx.c, input.email, input.password);
+        user = await authProvider().login(ctx.c, input.email, input.password);
       } catch (e) {
         if (e instanceof AuthError) throw new TRPCError({ code: "UNAUTHORIZED", message: e.message });
         throw e;
       }
+
+      // Loja recém-criada: se esta é a única conta e ainda não há master, ela
+      // assume o papel — inclusive uma conta criada antes desta correção.
+      const promoted = await q.promoteSoloUserToMaster(user.id);
+      return promoted
+        ? { ...user, role: promoted.role as typeof user.role, name: promoted.name ?? user.name }
+        : user;
+    }),
+
+  changePassword: protectedProcedure
+    .input(
+      z.object({
+        currentPassword: z.string().min(1, "Informe a senha atual."),
+        newPassword: z.string().min(8, "A nova senha precisa ter ao menos 8 caracteres."),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      if (input.currentPassword === input.newPassword) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "A nova senha precisa ser diferente da atual.",
+        });
+      }
+      const current = await q.getUserPasswordHash(ctx.user.id);
+      if (!current) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Esta conta não usa senha. Fale com a loja.",
+        });
+      }
+      const ok = await compare(input.currentPassword, current);
+      if (!ok) {
+        throw new TRPCError({ code: "UNAUTHORIZED", message: "Senha atual incorreta." });
+      }
+      await q.setUserPasswordHash(ctx.user.id, await hash(input.newPassword, 10));
+      return { ok: true };
     }),
 
   logout: publicProcedure.mutation(async ({ ctx }) => {
     await authProvider().logout(ctx.c);
     return { ok: true };
   }),
+});
+
+// ── perfil do cliente ───────────────────────────────────────────────────────
+
+const profileFields = {
+  phone: z.string().trim().max(20, "Telefone muito longo."),
+  document: z.string().trim().max(20, "Documento muito longo."),
+  cep: z.string().trim().max(9, "CEP inválido."),
+  street: z.string().trim().max(120),
+  number: z.string().trim().max(20),
+  complement: z.string().trim().max(80),
+  district: z.string().trim().max(80),
+  city: z.string().trim().max(80),
+  state: z.string().trim().max(2, "Use a sigla do estado (ex.: SP)."),
+};
+
+const profileRouter = router({
+  get: protectedProcedure.query(({ ctx }) => q.getProfile(ctx.user.id)),
+
+  update: protectedProcedure
+    .input(
+      z.object({
+        name: z.string().trim().min(2, "Informe seu nome.").max(80),
+        ...profileFields,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const updated = await q.updateProfile(ctx.user.id, {
+        ...input,
+        state: input.state.toUpperCase(),
+      });
+      if (!updated) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Conta não encontrada." });
+      }
+      return updated;
+    }),
+});
+
+// ── cartões salvos ──────────────────────────────────────────────────────────
+
+const cardSchema = z.object({
+  label: z.string().trim().min(1, "Dê um nome ao cartão.").max(40),
+  brand: z.string().trim().min(1, "Informe a bandeira.").max(20),
+  last4: z.string().regex(/^\d{4}$/, "Informe apenas os 4 últimos dígitos."),
+  expMonth: z.number().int().min(1, "Mês inválido.").max(12, "Mês inválido."),
+  expYear: z
+    .number()
+    .int()
+    .min(new Date().getFullYear(), "Ano inválido.")
+    .max(new Date().getFullYear() + 20, "Ano inválido."),
+  holderName: z.string().trim().min(2, "Informe o nome impresso.").max(80),
+});
+
+const cardsRouter = router({
+  list: protectedProcedure.query(({ ctx }) => q.listSavedCards(ctx.user.id)),
+
+  create: protectedProcedure.input(cardSchema).mutation(async ({ ctx, input }) => {
+    const card = await q.createSavedCard(ctx.user.id, input);
+    if (!card) {
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Não foi possível salvar o cartão.",
+      });
+    }
+    return card;
+  }),
+
+  remove: protectedProcedure.input(z.object({ id: z.uuid() })).mutation(async ({ ctx, input }) => {
+    const removed = await q.deleteSavedCard(ctx.user.id, input.id);
+    if (!removed) {
+      throw new TRPCError({ code: "NOT_FOUND", message: "Cartão não encontrado." });
+    }
+    return { ok: true };
+  }),
+
+  setDefault: protectedProcedure
+    .input(z.object({ id: z.uuid() }))
+    .mutation(async ({ ctx, input }) => {
+      const ok = await q.setDefaultSavedCard(ctx.user.id, input.id);
+      if (!ok) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Cartão não encontrado." });
+      }
+      return { ok: true };
+    }),
 });
 
 // ── catálogo (público) ──────────────────────────────────────────────────────
@@ -536,6 +675,8 @@ ensureMasterAccount();
 
 export const appRouter = router({
   auth: authRouter,
+  profile: profileRouter,
+  cards: cardsRouter,
   catalog: catalogRouter,
   orders: ordersRouter,
   admin: adminRouter,

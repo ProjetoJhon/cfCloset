@@ -1,11 +1,5 @@
 // Central, validated env access. Platform SDK only — business code should not
 // read process.env directly.
-function required(name: string): string {
-  const v = process.env[name];
-  if (!v) throw new Error(`Missing required env var: ${name}`);
-  return v;
-}
-
 const isProd = process.env.NODE_ENV === "production";
 
 // Vercel Postgres / Neon integrations do not all use the same variable name.
@@ -89,12 +83,10 @@ export const env = {
   // `|| 5` also catches a non-numeric value: `Number("八")` is NaN, and a pool
   // built with max: NaN is a subtle production fault rather than a startup error.
   dbPoolMax: Math.max(1, Number(process.env.DB_POOL_MAX) || 5),
-  // Lido sob demanda: um deploy sem JWT_SECRET ainda consegue servir o catálogo
-  // público. Só as operações de sessão (login/getSession) falham, com uma
-  // mensagem que diz exatamente qual variável falta.
-  get jwtSecret(): string {
-    return required("JWT_SECRET");
-  },
+  // O segredo de sessão é resolvido por `_core/session-secret.ts`: primeiro o
+  // ambiente, depois um valor aleatório persistido em `app_secrets`. Aqui fica
+  // só o que está no ambiente — vazio significa "usar o fallback do banco".
+  jwtSecret: (process.env.JWT_SECRET ?? "").trim(),
   // The default MUST stay "local": apps created before the none mode existed
   // have no AUTH_PROVIDER in their .env and must keep email/password accounts.
   authProvider: (process.env.AUTH_PROVIDER ?? "local") as "none" | "local" | "sso",

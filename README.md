@@ -47,7 +47,7 @@ O `.env` precisa das variáveis de plataforma:
 | Variável | Descrição |
 | --- | --- |
 | `DATABASE_URL` | String de conexão do PostgreSQL |
-| `JWT_SECRET` | Segredo usado para assinar a sessão |
+| `JWT_SECRET` | Opcional: segredo que assina a sessão. Sem ele, um valor aleatório é gerado uma vez e guardado na tabela `app_secrets` |
 | `AUTH_PROVIDER` | `local` (contas com e-mail/senha) ou `none` |
 | `DB_DRIVER` | `tcp` (padrão) ou `http` (Neon serverless) |
 | `PORT` / `API_PORT` | Portas do Vite (3000) e da API (3001) |
@@ -62,7 +62,14 @@ pnpm test         # Vitest
 pnpm typecheck    # tsc --noEmit
 pnpm db:generate  # gera migration a partir do schema
 pnpm db:migrate   # aplica migrations
+pnpm master:create "Nome completo" email@exemplo.com "senha"  # cria/atualiza a conta master
+pnpm check:profile  # testa cadastro, perfil, senha e cartões pela API real
 ```
+
+Conta master: `pnpm master:create` é idempotente. Sem `MASTER_EMAIL` /
+`MASTER_PASSWORD`, a loja recém-publicada também promove automaticamente a
+**única** conta existente a master no primeiro cadastro/login — assim o dono não
+fica trancado fora do painel.
 
 Diagnóstico (com o banco e a API no ar):
 
@@ -94,7 +101,7 @@ local (PGlite) **não** é acessível de lá: configure um PostgreSQL gerenciado
 | Variável | Obrigatória | Observação |
 | --- | --- | --- |
 | `DATABASE_URL` | sim* | *Aceita também `POSTGRES_URL` (nome usado pela Vercel Postgres/Neon). |
-| `JWT_SECRET` | sim | String aleatória longa. Sem ela o catálogo ainda abre, mas login/cadastro falham. |
+| `JWT_SECRET` | não | Se ausente, o app gera e guarda o segredo em `app_secrets` no primeiro uso (o `/api/health` mostra `sessionSecret: "database"`). Definir no painel é recomendado para ambientes com várias instâncias. |
 | `DB_DRIVER` | não | `http` para Neon; em branco detecta `*.neon.tech` automaticamente. |
 | `APP_URL` | recomendada | Ex.: `https://cf-closet.vercel.app`; usada nos retornos do checkout. |
 | `MASTER_EMAIL` / `MASTER_PASSWORD` | não | Criam/sincronizam a conta master no boot. |
@@ -110,7 +117,16 @@ Para rodar manualmente contra o banco de produção:
 ```bash
 DATABASE_URL="postgresql://.../db" pnpm db:migrate
 DATABASE_URL="postgresql://.../db" pnpm exec tsx scripts/seed.ts --if-empty
+DATABASE_URL="postgresql://.../db" pnpm master:create "jonatha lima" trabalhojonatha@hotmail.com "sua-senha"
 ```
+
+### Perfil do cliente
+
+Cada conta tem uma página `/minha-conta` com dados pessoais, endereço de
+entrega (usado para preencher o checkout), troca de senha, cartões de referência
+e histórico de pedidos. Os cartões guardam apenas bandeira, apelido e os quatro
+últimos dígitos — **número completo e CVV nunca são armazenados**; o pagamento
+continua acontecendo no checkout hospedado do provedor.
 
 Verificação: `GET /api/health` informa, sem derrubar a função, quais variáveis
 estão ausentes, o driver em uso, as tabelas do schema, a contagem de produtos e

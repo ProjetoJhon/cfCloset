@@ -11,11 +11,13 @@ export default function Signup() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    setConflict(false);
     if (password.length < 8) {
       setError("A senha precisa ter ao menos 8 caracteres.");
       return;
@@ -24,7 +26,9 @@ export default function Signup() {
     try {
       await signup(email, password, name);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Não foi possível criar a conta.");
+      const message = err instanceof Error ? err.message : "Não foi possível criar a conta.";
+      setError(message);
+      setConflict(/já tem conta|already registered/i.test(message));
     } finally {
       setBusy(false);
     }
@@ -71,7 +75,18 @@ export default function Signup() {
             />
             <p className="text-[0.6875rem] text-muted-foreground">Mínimo de 8 caracteres.</p>
           </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && (
+            <div className="space-y-1">
+              <p className="text-sm text-destructive">{error}</p>
+              {conflict && (
+                <p className="text-sm">
+                  <Link to="/login" className="text-foreground underline hover:text-accent-strong">
+                    Entrar na minha conta
+                  </Link>
+                </p>
+              )}
+            </div>
+          )}
           <Button type="submit" className="w-full" size="lg" disabled={busy}>
             {busy ? "Criando conta…" : "Criar conta"}
           </Button>

@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { db } from "./db.js";
 import { isUniqueViolation } from "./db-errors.js";
+import { sessionSecret } from "./session-secret.js";
 import { users } from "../../drizzle/schema.js";
 import { env } from "./env.js";
 import { sessionCookieName, type UserRole } from "../../shared/constants.js";
@@ -33,15 +34,6 @@ export interface AuthProvider {
 
 const COOKIE = sessionCookieName(env.appSlug);
 
-// Resolved on first use, not at module load: a deployment that is missing
-// JWT_SECRET must still serve the public catalog. Only session operations need
-// the key, and they fail loudly when it is absent.
-let cachedSecretKey: Uint8Array | null = null;
-function secretKey(): Uint8Array {
-  cachedSecretKey ??= new TextEncoder().encode(env.jwtSecret);
-  return cachedSecretKey;
-}
-
 function toSessionUser(row: typeof users.$inferSelect): SessionUser {
   // password_hash is intentionally dropped here — never leaves the auth layer.
   return { id: row.id, email: row.email, name: row.name, role: row.role as UserRole };
@@ -52,7 +44,7 @@ class LocalAuthProvider implements AuthProvider {
     const token = getCookie(c, COOKIE);
     if (!token) return null;
     try {
-      const { payload } = await jwtVerify(token, secretKey());
+      const { payload } = await jwtVerify(token, await sessionSecret());
       const userId = payload.sub;
       if (!userId) return null;
       const [row] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
@@ -67,7 +59,7 @@ class LocalAuthProvider implements AuthProvider {
     // Constant-ish: still run a compare when the user is missing to blunt timing.
     const hash = row?.passwordHash ?? "$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv";
     const ok = await compare(password, hash);
-    if (!row || !row.passwordHash || !ok) throw new AuthError("Invalid email or password");
+    if (!row || !row.passwordHash || !ok) throw new AuthError("E-mail ou senha incorretos.");
     await this.#setSession(c, row.id);
     return toSessionUser(row);
   }
@@ -84,7 +76,7 @@ class LocalAuthProvider implements AuthProvider {
       .setSubject(userId)
       .setIssuedAt()
       .setExpirationTime("30d")
-      .sign(secretKey());
+      .sign(await sessionSecret());
     setCookie(c, COOKIE, token, sessionCookieOptions(env.isProd || requestIsSecure(c)));
   }
 }

@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import { atomic, db } from "./_core/db.js";
-import { orderItems, orders, paymentEvents, products, users } from "../drizzle/schema.js";
+import { orderItems, orders, paymentEvents, products, profiles, savedCards, users } from "../drizzle/schema.js";
 
 export type Product = typeof products.$inferSelect;
 export type Order = typeof orders.$inferSelect;
@@ -328,6 +328,194 @@ export async function setUserRole(id: string, role: string) {
 export async function findUserByEmail(email: string) {
   const [row] = await db.select().from(users).where(eq(users.email, email.toLowerCase())).limit(1);
   return row ?? null;
+}
+
+/** Remove a conta recém-criada quando a sessão não pôde ser iniciada. Assim um
+ *  cadastro que falhou não deixa um e-mail "preso" sem o cliente conseguir
+ *  entrar (o bug que gerava 500 depois do INSERT). */
+export async function deleteUserById(id: string) {
+  await db.delete(users).where(eq(users.id, id));
+}
+
+/** Promove o único usuário da loja quando ainda não existe nenhum master.
+ *  É o bootstrap de uma loja recém-publicada: quem criou a primeira conta é o
+ *  dono. Com dois ou mais usuários, nada acontece — evita transformar um
+ *  cliente em administrador por acidente. */
+export async function promoteSoloUserToMaster(userId: string) {
+  await db.execute(sql`
+    update users set role = 'master'
+    where id = ${userId}
+      and role <> 'master'
+      and not exists (select 1 from users where role = 'master')
+      and (select count(*) from users) = 1
+  `);
+  const [row] = await db
+    .select({ id: users.id, email: users.email, name: users.name, role: users.role })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return row ?? null;
+}
+
+// ── Perfil do cliente ───────────────────────────────────────────────────────
+
+export interface ProfileInput {
+  name: string;
+  phone: string;
+  document: string;
+  cep: string;
+  street: string;
+  number: string;
+  complement: string;
+  district: string;
+  city: string;
+  state: string;
+}
+
+export async function getProfile(userId: string) {
+  const [user] = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      role: users.role,
+      createdAt: users.createdAt,
+    })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  if (!user) return null;
+  const [profile] = await db.select().from(profiles).where(eq(profiles.userId, userId)).limit(1);
+  return { user, profile: profile ?? null };
+}
+
+export async function updateProfile(userId: string, input: ProfileInput) {
+  const address = {
+    phone: input.phone,
+    document: input.document,
+    cep: input.cep,
+    street: input.street,
+    number: input.number,
+    complement: input.complement,
+    district: input.district,
+    city: input.city,
+    state: input.state,
+    updatedAt: new Date(),
+  };
+  await atomic((d) => [
+    d.update(users).set({ name: input.name }).where(eq(users.id, userId)),
+    d
+      .insert(profiles)
+      .values({ userId, ...address })
+      .onConflictDoUpdate({ target: profiles.userId, set: address }),
+  ]);
+  return getProfile(userId);
+}
+
+/** Hash atual, usado só para conferir a senha antes de trocá-la. */
+export async function getUserPasswordHash(userId: string) {
+  const [row] = await db
+    .select({ passwordHash: users.passwordHash })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return row?.passwordHash ?? null;
+}
+
+export async function setUserPasswordHash(userId: string, passwordHash: string) {
+  await db.update(users).set({ passwordHash }).where(eq(users.id, userId));
+}
+
+// ── Cartões salvos (referência do cliente) ──────────────────────────────────
+
+export async function listSavedCards(userId: string) {
+  return db
+    .select({
+      id: savedCards.id,
+      provider: savedCards.provider,
+      label: savedCards.label,
+      brand: savedCards.brand,
+      last4: savedCards.last4,
+      expMonth: savedCards.expMonth,
+      expYear: savedCards.expYear,
+      holderName: savedCards.holderName,
+      isDefault: savedCards.isDefault,
+      createdAt: savedCards.createdAt,
+    })
+    .from(savedCards)
+    .where(eq(savedCards.userId, userId))
+    .orderBy(desc(savedCards.isDefault), desc(savedCards.createdAt));
+}
+
+export interface SavedCardInput {
+  label: string;
+  brand: string;
+  last4: string;
+  expMonth: number;
+  expYear: number;
+  holderName: string;
+}
+
+export async function createSavedCard(userId: string, input: SavedCardInput) {
+  const [existing] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(savedCards)
+    .where(eq(savedCards.userId, userId));
+  const [row] = await db
+    .insert(savedCards)
+    .values({
+      userId,
+      provider: "manual",
+      label: input.label,
+      brand: input.brand,
+      last4: input.last4,
+      expMonth: input.expMonth,
+      expYear: input.expYear,
+      holderName: input.holderName,
+      isDefault: (existing?.n ?? 0) === 0,
+    })
+    .returning();
+  return row ?? null;
+}
+
+export async function deleteSavedCard(userId: string, id: string) {
+  const [row] = await db
+    .delete(savedCards)
+    .where(and(eq(savedCards.id, id), eq(savedCards.userId, userId)))
+    .returning({ id: savedCards.id, isDefault: savedCards.isDefault });
+  if (!row) return null;
+
+  // Se o cartão removido era o principal, o mais recente assume o lugar.
+  if (row.isDefault) {
+    const [next] = await db
+      .select({ id: savedCards.id })
+      .from(savedCards)
+      .where(eq(savedCards.userId, userId))
+      .orderBy(desc(savedCards.createdAt))
+      .limit(1);
+    if (next) {
+      await db.update(savedCards).set({ isDefault: true }).where(eq(savedCards.id, next.id));
+    }
+  }
+  return row;
+}
+
+export async function setDefaultSavedCard(userId: string, id: string) {
+  const [owned] = await db
+    .select({ id: savedCards.id })
+    .from(savedCards)
+    .where(and(eq(savedCards.id, id), eq(savedCards.userId, userId)))
+    .limit(1);
+  if (!owned) return null;
+
+  await atomic((d) => [
+    d.update(savedCards).set({ isDefault: false }).where(eq(savedCards.userId, userId)),
+    d
+      .update(savedCards)
+      .set({ isDefault: true })
+      .where(and(eq(savedCards.id, id), eq(savedCards.userId, userId))),
+  ]);
+  return true;
 }
 
 // ── Métricas do painel ──────────────────────────────────────────────────────

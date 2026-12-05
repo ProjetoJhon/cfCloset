@@ -23,12 +23,12 @@ describe("boot sem JWT_SECRET", () => {
     await expect(res.json()).resolves.toEqual({ ok: true });
   });
 
-  it("o segredo ausente é cobrado apenas quando a sessão é usada", async () => {
+  it("sem JWT_SECRET no ambiente, o segredo vem do banco (o ambiente fica vazio)", async () => {
     vi.stubEnv("DATABASE_URL", "postgresql://u:p@127.0.0.1:5432/db");
     vi.stubEnv("JWT_SECRET", "");
     vi.resetModules();
 
     const { env } = await import("./_core/env");
-    expect(() => env.jwtSecret).toThrow(/JWT_SECRET/);
+    expect(env.jwtSecret).toBe("");
   });
 });
