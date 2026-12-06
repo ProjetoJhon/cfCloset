@@ -19,8 +19,7 @@
     "check:profile": "tsx scripts/profile-check.ts",
     "check:products": "tsx scripts/products-admin-check.ts",
     "check:errors": "tsx scripts/errors-check.ts",
-    "check:firebase": "tsx scripts/firebase-check.ts",
-    "firebase:db": "tsx scripts/firebase-db-setup.ts"
+    "check:db": "tsx scripts/db-check.ts"
   },
   "dependencies": {
     "@hono/node-server": "2.0.11",
@@ -37,7 +36,6 @@
     "clsx": "2.1.1",
     "dotenv": "17.4.2",
     "drizzle-orm": "0.45.2",
-    "firebase-admin": "^14.5.1",
     "hono": "4.12.31",
     "jose": "6.2.3",
     "lucide-react": "1.25.0",

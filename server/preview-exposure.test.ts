@@ -30,7 +30,13 @@ beforeAll(async () => {
 
 /** What a browser would actually ask for: `/@fs` + the absolute path. */
 const served = (rel: string) =>
-  isFileServingAllowed(config, `/@fs${path.join(ROOT, rel)}`);
+  isFileServingAllowed(
+    config,
+    // Vite always parses `/@fs/` URLs with forward slashes. On Windows
+    // `path.join` returns `C:\...`, which would build a malformed `/@fsC:\...`
+    // URL and make every allowed path look denied (false negative).
+    `/@fs/${path.join(ROOT, rel).replace(/\\/g, "/")}`,
+  );
 
 describe("dev server file exposure", () => {
   // The client needs these; narrowing fs.allow must not cost the app its own
