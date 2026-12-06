@@ -6,3 +6,8 @@ dist/
 .webapp-logs/
 *.log
 .DS_Store
+
+# Credenciais do Firebase: nunca vão para o Git
+firebase-service-account*.json
+service-account*.json
+serviceAccountKey*.json
