@@ -12,9 +12,12 @@ export default function VerifyEmail() {
   const search = useSearch();
   const token = new URLSearchParams(search).get("token")?.trim() ?? "";
   const { user } = useAuth();
-  const verify = trpc.auth.verifyEmail.useMutation();
+  const utils = trpc.useUtils();
   const resend = trpc.auth.resendVerification.useMutation();
-  const started = useRef(false);
+  // Guarda o último token processado. Se o link for aberto de novo com outro
+  // token na mesma aba, a verificação roda outra vez — mas o mesmo token (efeito
+  // rodando duas vezes no StrictMode) não dispara duas requisições.
+  const lastToken = useRef<string | null>(null);
 
   // Controlamos a tela por estado local em vez de `isPending`: assim nunca
   // ficamos presos em "Confirmando…" se a mutação falhar.
@@ -23,11 +26,12 @@ export default function VerifyEmail() {
   const [resendMessage, setResendMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (started.current || !token) return;
-    started.current = true;
+    if (!token || lastToken.current === token) return;
+    lastToken.current = token;
     setPhase("verifying");
-    verify
-      .mutateAsync({ token })
+    setMessage("");
+    utils.client.auth.verifyEmail
+      .mutate({ token })
       .then((data) => {
         setMessage(data.message);
         setPhase("ok");
