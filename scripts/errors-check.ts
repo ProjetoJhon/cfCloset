@@ -12,7 +12,7 @@ import { createTRPCClient, httpBatchLink, TRPCClientError } from "@trpc/client";
 import superjson from "superjson";
 import type { AppRouter } from "../server/routers";
 import { db } from "../server/_core/db";
-import { products, users } from "../drizzle/schema";
+import { emailVerifications, products, users } from "../drizzle/schema";
 import { sessionCookieName } from "../shared/constants";
 
 const API = process.env.API_CHECK_URL ?? "http://127.0.0.1:3001/trpc";
@@ -146,6 +146,17 @@ async function main() {
             ? "e-mail enviado, mas sem preview em dev"
             : "sem preview: o servidor não devolveu o link (env.isProd?)",
         );
+
+    // O link de confirmação tem de ir para o MESMO e-mail informado no
+    // cadastro — não para um endereço fixo da loja nem para outra conta.
+    const [verification] = await db
+      .select({ email: emailVerifications.email })
+      .from(emailVerifications)
+      .where(eq(emailVerifications.userId, created.id))
+      .limit(1);
+    verification?.email === email.toLowerCase()
+      ? ok("confirmação usa o e-mail do cadastro", verification.email)
+      : fail("confirmação usa o e-mail do cadastro", verification?.email ?? "nenhum registro");
 
     if (token) {
       const verified = await user.trpc.auth.verifyEmail.mutate({ token });

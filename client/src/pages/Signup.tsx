@@ -87,9 +87,9 @@ export default function Signup() {
                 <p className="font-medium">E-mail de boas-vindas</p>
                 {sent ? (
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Enviamos uma mensagem para <strong className="text-foreground">{result.email}</strong>.
-                    Confirme seu e-mail pelo link da mensagem. Se não chegar em alguns minutos, confira a
-                    caixa de spam.
+                    Enviamos a confirmação para o e-mail do seu cadastro:{" "}
+                    <strong className="text-foreground">{result.email}</strong>. Abra a mensagem e clique no
+                    link para confirmar. Se não chegar em alguns minutos, confira a caixa de spam.
                   </p>
                 ) : (
                   <p className="mt-1 text-sm text-muted-foreground">
