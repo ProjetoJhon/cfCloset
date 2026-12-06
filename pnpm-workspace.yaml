@@ -2,4 +2,6 @@
 # step (its native binary, used by Vite/@tailwindcss). Explicitly allow it.
 # (pnpm 11 moved this out of package.json's "pnpm" field into this file.)
 allowBuilds:
+  '@firebase/util': false
   esbuild: true
+  protobufjs: false
