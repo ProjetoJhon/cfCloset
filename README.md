@@ -65,6 +65,7 @@ pnpm db:migrate   # aplica migrations
 pnpm master:create "Nome completo" email@exemplo.com "senha"  # cria/atualiza a conta master
 pnpm check:profile  # testa cadastro, perfil, senha e cartões pela API real
 pnpm check:products # testa criar/editar/excluir em lote e a permissão master
+pnpm check:db       # conexão, schema, integridade e CRUD direto no Postgres
 ```
 
 Conta master: `pnpm master:create` é idempotente. Sem `MASTER_EMAIL` /
@@ -108,6 +109,7 @@ local (PGlite) **não** é acessível de lá: configure um PostgreSQL gerenciado
 | `DATABASE_URL` | sim* | *Aceita também `POSTGRES_URL` (nome usado pela Vercel Postgres/Neon). |
 | `JWT_SECRET` | não | Se ausente, o app gera e guarda o segredo em `app_secrets` no primeiro uso (o `/api/health` mostra `sessionSecret: "database"`). Definir no painel é recomendado para ambientes com várias instâncias. |
 | `DB_DRIVER` | não | `http` para Neon; em branco detecta `*.neon.tech` automaticamente. |
+| `DIRECT_DATABASE_URL` | não | No Neon, a URL **direta** (sem `-pooler`), usada pelas migrations e pelo `check:db`. Sem ela, usa `DATABASE_URL`. |
 | `APP_URL` | recomendada | Ex.: `https://cf-closet.vercel.app`; usada nos retornos do checkout. |
 | `MASTER_EMAIL` / `MASTER_PASSWORD` | não | Criam/sincronizam a conta master no boot. |
 | `MERCADOPAGO_*` / `STRIPE_*` | não | Sem elas o checkout mostra “Pagamento não configurado”. |

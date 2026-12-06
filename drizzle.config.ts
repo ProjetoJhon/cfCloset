@@ -10,7 +10,12 @@ import { defineConfig } from "drizzle-kit";
 //
 // The fallbacks mirror server/_core/env.ts: a Vercel/Neon integration may inject
 // POSTGRES_URL instead of DATABASE_URL, and migrations must still find the DB.
+// On Neon, migrations should use the DIRECT (non-pooler) URL: drizzle-kit speaks
+// the Postgres wire protocol and the pooler is tuned for many short-lived app
+// connections, not schema changes. `DIRECT_DATABASE_URL` keeps that separate
+// from the pooled URL the serverless runtime uses.
 const url =
+  process.env.DIRECT_DATABASE_URL ||
   process.env.DATABASE_URL ||
   process.env.POSTGRES_URL ||
   process.env.POSTGRES_PRISMA_URL;

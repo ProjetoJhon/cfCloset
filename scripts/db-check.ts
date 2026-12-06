@@ -11,7 +11,13 @@ const checks: { name: string; ok: boolean; detail: string }[] = [];
 const check = (name: string, ok: boolean, detail: unknown = "") =>
   checks.push({ name, ok, detail: typeof detail === "string" ? detail : JSON.stringify(detail) });
 
-const pool = new pg.Pool({ connectionString: env.databaseUrl, max: 2 });
+const pool = new pg.Pool({
+  // On Neon, point the diagnostic at the direct endpoint when the runtime URL
+  // uses the pooler: `select … from pg_stat_activity` and the schema checks are
+  // easier to reason about on a single session.
+  connectionString: process.env.DIRECT_DATABASE_URL || env.databaseUrl,
+  max: 2,
+});
 
 async function q<T = any>(sql: string, params?: unknown[]): Promise<T[]> {
   const r = await pool.query(sql, params as never[]);
