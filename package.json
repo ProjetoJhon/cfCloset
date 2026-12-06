@@ -18,7 +18,9 @@
     "master:create": "tsx scripts/create-master.ts",
     "check:profile": "tsx scripts/profile-check.ts",
     "check:products": "tsx scripts/products-admin-check.ts",
-    "check:errors": "tsx scripts/errors-check.ts"
+    "check:errors": "tsx scripts/errors-check.ts",
+    "check:firebase": "tsx scripts/firebase-check.ts",
+    "firebase:db": "tsx scripts/firebase-db-setup.ts"
   },
   "dependencies": {
     "@hono/node-server": "2.0.11",
