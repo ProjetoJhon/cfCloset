@@ -112,6 +112,7 @@ local (PGlite) **não** é acessível de lá: configure um PostgreSQL gerenciado
 | `DIRECT_DATABASE_URL` | não | No Neon, a URL **direta** (sem `-pooler`), usada pelas migrations e pelo `check:db`. Sem ela, usa `DATABASE_URL`. |
 | `APP_URL` | recomendada | Ex.: `https://cf-closet.vercel.app`; usada nos retornos do checkout. |
 | `MASTER_EMAIL` / `MASTER_PASSWORD` | não | Criam/sincronizam a conta master no boot. |
+| `MASTER_NAME` | não | Nome exibido da conta master; sem ele, a conta nova nasce como "Master" e a existente mantém o nome. |
 | `MERCADOPAGO_*` / `STRIPE_*` | não | Sem elas o checkout mostra “Pagamento não configurado”. |
 
 O `buildCommand` do `vercel.json` aplica as migrations (`pnpm db:migrate`) e

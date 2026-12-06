@@ -1,8 +1,8 @@
 // ── Bootstrap do usuário master ─────────────────────────────────────────────
 // A conta master é criada (ou promovida) no boot do servidor a partir de
-// MASTER_EMAIL / MASTER_PASSWORD, lidos do ambiente. A senha NUNCA aparece no
-// código nem em migration: em dev ela é um secret do app, em produção o dono
-// cola o mesmo par em Web Admin → Secrets.
+// MASTER_EMAIL / MASTER_PASSWORD / MASTER_NAME, lidos do ambiente. A senha
+// NUNCA aparece no código nem em migration: em dev ela é um secret do app, em
+// produção o dono cola o mesmo par em Web Admin → Secrets.
 //
 // Se as variáveis não existirem, nada acontece — o app sobe normalmente e o
 // primeiro cadastro continua sendo um cliente comum.
@@ -23,6 +23,7 @@ export function ensureMasterAccount(): Promise<void> {
 
   const email = process.env.MASTER_EMAIL?.trim().toLowerCase();
   const password = process.env.MASTER_PASSWORD;
+  const name = process.env.MASTER_NAME?.trim();
   if (!email || !password) return Promise.resolve();
 
   bootstrapPromise = (async () => {
@@ -38,20 +39,25 @@ export function ensureMasterAccount(): Promise<void> {
 
       if (!existing) {
         const passwordHash = await hash(password, 10);
-        await db.insert(users).values({ email, passwordHash, name: "Master", role: "master" });
+        await db
+          .insert(users)
+          .values({ email, passwordHash, name: name || "Master", role: "master" });
         // eslint-disable-next-line no-console
         console.log(`[bootstrap] conta master criada para ${email}`);
         return;
       }
 
-      // Já existe: garante o papel e, se a senha configurada mudou, atualiza.
+      // Já existe: garante o papel, a senha configurada e (quando MASTER_NAME
+      // está definido) o nome exibido. Sem MASTER_NAME, o nome atual é mantido.
       const samePassword = existing.passwordHash ? await compare(password, existing.passwordHash) : false;
-      if (existing.role !== "master" || !samePassword) {
+      const sameName = !name || existing.name === name;
+      if (existing.role !== "master" || !samePassword || !sameName) {
         await db
           .update(users)
           .set({
             role: "master",
             passwordHash: samePassword ? existing.passwordHash : await hash(password, 10),
+            name: name || existing.name,
           })
           .where(eq(users.id, existing.id));
         // eslint-disable-next-line no-console
