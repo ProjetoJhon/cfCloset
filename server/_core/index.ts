@@ -3,10 +3,14 @@ import "dotenv/config"; // load .env into process.env before env.ts reads it.
 // already-set vars — so it's safe in prod. MUST stay the first import.
 import { serve } from "@hono/node-server";
 import { createApiApp } from "../app.js";
+import { ensureMasterAccount } from "../bootstrap.js";
 import { mountClient } from "./serve.js";
 import { env } from "./env.js";
 
 // Single process: tRPC API + scoped storage proxy + job callbacks + (prod) SPA.
+// A conta master é preparada antes de aceitar requisições: o bootstrap é
+// idempotente e não faz nada sem MASTER_EMAIL/MASTER_PASSWORD.
+await ensureMasterAccount();
 const app = createApiApp();
 
 // Client: prod serves built SPA here; dev is served by Vite (which proxies API).

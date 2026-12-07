@@ -20,7 +20,6 @@ import * as q from "./db.js";
 import type { NewOrderItem, Product } from "./db.js";
 import type { SessionUser } from "../shared/types.js";
 import { paymentsRouter } from "./payments-router.js";
-import { ensureMasterAccount } from "./bootstrap.js";
 import {
   configuredProviders,
   createMercadoPagoCheckout,
@@ -1016,7 +1015,8 @@ export function sanitizeBasename(name: string): string {
 }
 
 // Cria/promove a conta master no boot (idempotente, silencioso sem env).
-ensureMasterAccount();
+// Fica em server/_core/index.ts (servidor) e api/handler.ts (Vercel), NÃO no
+// import do router: importar o router em um teste não deve abrir conexão.
 
 export const appRouter = router({
   auth: authRouter,

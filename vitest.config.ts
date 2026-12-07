@@ -18,6 +18,11 @@ export default defineConfig({
   test: {
     root: import.meta.dirname,
     environment: "node",
+    // Importar o grafo completo do servidor (Hono + routers + drizzle) leva
+    // alguns segundos em disco frio no Windows. O timeout padrão de 5s corta
+    // testes que fazem `await import()` antes de exercitar a rota.
+    testTimeout: 15_000,
+    hookTimeout: 15_000,
     include: [
       "api/**/*.test.ts",
       "client/src/**/*.test.{ts,tsx}",

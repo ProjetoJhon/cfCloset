@@ -8,6 +8,11 @@ beforeAll(async () => {
     DATABASE_URL: "postgresql://u:p@h/db",
     JWT_SECRET: "test-jwt-secret",
     APP_SLUG: "cfcloset",
+    // O handler prepara a conta master no primeiro request. Sem credenciais
+    // configuradas ele retorna de imediato; com elas, o teste tentaria abrir o
+    // DATABASE_URL falso acima e esperaria o timeout de conexão.
+    MASTER_EMAIL: "",
+    MASTER_PASSWORD: "",
   });
   const mod = await import("./handler");
   handler = mod.default;
