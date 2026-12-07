@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { buildWelcomeEmailHtml, buildWelcomeEmailText, emailProvider, senderAddress } from "./email";
+import {
+  buildWelcomeEmailHtml,
+  buildWelcomeEmailText,
+  emailProvider,
+  senderAddress,
+  sendWelcomeEmail,
+} from "./email";
 
 // O remetente e o provedor são lidos do ambiente na hora da chamada (não no
 // import), então cada teste pode simular uma configuração diferente sem tocar
@@ -76,5 +82,69 @@ describe("conteúdo do e-mail de boas-vindas", () => {
     });
     expect(text).toContain("Ana");
     expect(text).toContain("https://loja/verify?token=abc");
+  });
+});
+
+describe("envio pela Resend", () => {
+  const input = {
+    to: "dono@exemplo.com",
+    name: "Ana",
+    verifyUrl: "https://loja/verify?token=abc",
+    logoUrl: "https://loja/logo-nova.jpg",
+    storeUrl: "https://loja",
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("usa o remetente de teste quando o domínio configurado não está verificado", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("EMAIL_FROM", "");
+    vi.stubEnv("RESEND_FROM_EMAIL", "CF Closet <contato@gmail.com>");
+    vi.stubEnv("SMTP_FROM", "");
+    vi.stubEnv("RESEND_FALLBACK_FROM", "");
+
+    const sentFrom: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(String(init.body)) as { from: string };
+        sentFrom.push(body.from);
+        if (sentFrom.length === 1) {
+          return new Response(
+            JSON.stringify({ message: "The gmail.com domain is not verified." }),
+            { status: 403 },
+          );
+        }
+        return new Response(JSON.stringify({ id: "email-123" }), { status: 200 });
+      }),
+    );
+
+    await expect(sendWelcomeEmail(input)).resolves.toEqual({
+      sent: true,
+      provider: "resend",
+      id: "email-123",
+    });
+    expect(sentFrom).toEqual([
+      "CF Closet <contato@gmail.com>",
+      "CF Closet <onboarding@resend.dev>",
+    ]);
+  });
+
+  it("devolve sent:false (sem lançar) quando a API recusa o envio", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("EMAIL_FROM", "CF Closet <a@a.com>");
+    vi.stubEnv("RESEND_FROM_EMAIL", "");
+    vi.stubEnv("SMTP_FROM", "");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ message: "erro qualquer" }), { status: 500 })),
+    );
+
+    const result = await sendWelcomeEmail(input);
+    expect(result.sent).toBe(false);
+    expect(result.provider).toBe("resend");
+    expect(result.error).toContain("500");
   });
 });

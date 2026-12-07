@@ -187,16 +187,32 @@ export async function sendWelcomeEmail(input: WelcomeEmailInput): Promise<EmailR
 
   try {
     if (provider === "resend") {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${setting("RESEND_API_KEY")}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ from, to: [input.to], subject: WELCOME_SUBJECT, html, text }),
-      });
+      const post = async (sender: string) =>
+        fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${setting("RESEND_API_KEY")}`,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ from: sender, to: [input.to], subject: WELCOME_SUBJECT, html, text }),
+        });
+
+      let res = await post(from);
+      let body = res.ok ? "" : await res.text().catch(() => "");
+
+      // Remetente com domínio ainda não verificado na Resend: a API recusa até
+      // o envio para o dono da conta. Nesse caso tentamos UMA vez o remetente
+      // de teste da Resend, para não perder a mensagem. Ele só entrega para o
+      // e-mail dono da conta; para os clientes é preciso verificar um domínio.
+      if (!res.ok && res.status === 403 && /domain is not verified/i.test(body)) {
+        const fallback = setting("RESEND_FALLBACK_FROM", "CF Closet <onboarding@resend.dev>");
+        if (fallback && fallback !== from) {
+          res = await post(fallback);
+          body = res.ok ? "" : await res.text().catch(() => "");
+        }
+      }
+
       if (!res.ok) {
-        const body = await res.text().catch(() => "");
         throw new Error(`Resend respondeu ${res.status}: ${body.slice(0, 300)}`);
       }
       const data = (await res.json().catch(() => ({}))) as { id?: unknown };
