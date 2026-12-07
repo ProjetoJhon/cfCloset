@@ -45,9 +45,12 @@ export function emailProvider(): EmailProvider {
 
 /** Remetente. Resend exige um domínio verificado; SMTP costuma aceitar o
  *  próprio e-mail da conta. Sem remetente configurado não há como enviar — o
- *  chamador recebe uma mensagem explicando exatamente o que falta. */
-function senderAddress(): string {
-  return setting("EMAIL_FROM") || setting("SMTP_FROM");
+ *  chamador recebe uma mensagem explicando exatamente o que falta.
+ *
+ *  Aceita três nomes, nesta ordem: EMAIL_FROM (genérico), RESEND_FROM_EMAIL
+ *  (nome usado no painel da Resend) e SMTP_FROM. */
+export function senderAddress(): string {
+  return setting("EMAIL_FROM") || setting("RESEND_FROM_EMAIL") || setting("SMTP_FROM");
 }
 
 /** Escapa texto que entra no HTML do e-mail. */
@@ -160,7 +163,10 @@ function configError(provider: EmailProvider): string {
       "SMTP_HOST/SMTP_USER/SMTP_PASS no ambiente para ativar o e-mail de boas-vindas."
     );
   }
-  return "Defina EMAIL_FROM (ou SMTP_FROM) com o remetente do e-mail.";
+  return (
+    "Defina EMAIL_FROM (ou RESEND_FROM_EMAIL/SMTP_FROM) com o remetente do e-mail. " +
+    "Na Resend o domínio do remetente precisa estar verificado."
+  );
 }
 
 /** Envia o e-mail de boas-vindas. NUNCA lança: devolve `sent:false` com o

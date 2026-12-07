@@ -178,6 +178,17 @@ export default {
         jwtSecret: Boolean(process.env.JWT_SECRET),
         dbDriver: url ? driverFor(url) : null,
         appUrl: Boolean(process.env.APP_URL),
+        // Só o nome do provedor e se há remetente — nunca a chave nem o valor.
+        emailProvider: process.env.RESEND_API_KEY
+          ? "resend"
+          : process.env.SMTP_HOST
+            ? "smtp"
+            : "none",
+        emailFrom: Boolean(
+          (process.env.EMAIL_FROM ?? "").trim() ||
+            (process.env.RESEND_FROM_EMAIL ?? "").trim() ||
+            (process.env.SMTP_FROM ?? "").trim(),
+        ),
       },
     };
 
