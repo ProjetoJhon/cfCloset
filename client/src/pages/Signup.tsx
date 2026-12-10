@@ -190,15 +190,24 @@ export default function Signup() {
   );
 }
 
-/** Imagem de marca compartilhada pelas telas de entrar/cadastrar. */
+/** Painel de marca compartilhado pelas telas de entrar/cadastrar/confirmar.
+ *  A logo NÃO recebe filtro/blend: mantém as cores originais. O passe-partout
+ *  usa o mesmo branco do arquivo (#f6f6f8) para o fundo da logo desaparecer,
+ *  e a moldura dourada + painel bege integram a peça à paleta do site. */
 export function LoginArt() {
   return (
-    <div className="hidden aspect-[4/5] items-center justify-center overflow-hidden border border-border bg-secondary p-8 lg:flex">
-      <img
-        src="/products/logo-nova.jpg"
-        alt="CF Closet"
-        className="h-auto max-h-full w-full object-contain"
+    <div className="relative hidden aspect-[4/5] items-center justify-center overflow-hidden border border-border bg-secondary p-8 lg:flex">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_30%,hsl(43_62%_47%/0.16),transparent_65%)]"
       />
+      <div className="relative z-10 w-full border border-accent/40 bg-[#f6f6f8] p-4 shadow-[0_1px_0_hsl(36_18%_86%)]">
+        <img
+          src="/products/logo-nova.jpg"
+          alt="CF Closet"
+          className="block w-full object-contain"
+        />
+      </div>
     </div>
   );
 }

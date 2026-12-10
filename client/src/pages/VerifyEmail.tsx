@@ -5,6 +5,7 @@ import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/errors";
+import { LoginArt } from "./Signup";
 
 type Phase = "idle" | "verifying" | "ok" | "error";
 
@@ -50,13 +51,7 @@ export default function VerifyEmail() {
 
   return (
     <main className="mx-auto grid min-h-[70vh] max-w-5xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-2">
-      <div className="hidden aspect-[4/5] items-center justify-center overflow-hidden border border-border bg-secondary p-8 lg:flex">
-        <img
-          src="/products/logo-nova.jpg"
-          alt="CF Closet"
-          className="h-auto max-h-full w-full object-contain"
-        />
-      </div>
+      <LoginArt />
 
       <div className="mx-auto w-full max-w-md">
         <p className="eyebrow text-accent-strong">CF Closet</p>

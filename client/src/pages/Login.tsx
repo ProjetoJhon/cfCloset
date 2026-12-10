@@ -72,15 +72,7 @@ export default function Login() {
             />
           </div>
           {error && (
-            <div className="space-y-1">
-              <p className="text-sm text-destructive">{error}</p>
-              <p className="text-sm text-muted-foreground">
-                Ainda não tem conta?{" "}
-                <Link to="/cadastro" className="text-foreground underline hover:text-accent-strong">
-                  Criar agora
-                </Link>
-              </p>
-            </div>
+            <p className="text-sm text-destructive">{error}</p>
           )}
           <Button type="submit" className="w-full" size="lg" disabled={busy}>
             {busy ? "Entrando…" : "Entrar"}
