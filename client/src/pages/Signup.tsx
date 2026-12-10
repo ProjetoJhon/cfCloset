@@ -5,6 +5,7 @@ import { useAuth } from "@/_core/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BrandMark } from "@/components/store/BrandMark";
 import { errorMessage } from "@/lib/errors";
 import type { SignupResult } from "@shared/types";
 
@@ -190,11 +191,8 @@ export default function Signup() {
   );
 }
 
-/** Painel de marca compartilhado pelas telas de entrar/cadastrar/confirmar.
- *  A logo NÃO recebe filtro/blend: mantém as cores originais. O passe-partout
- *  usa o mesmo branco do arquivo (#f6f6f8) para o fundo da logo desaparecer,
- *  e a moldura em degradê (branco → bege → dourado do site) + painel bege
- *  integram a peça à paleta sem tocar nos pixels da imagem. */
+/** Painel de marca compartilhado pelas telas de cadastrar/confirmar.
+ *  O logo vai emoldurado pelo degradê da marca (ver BrandMark), sem filtro. */
 export function LoginArt() {
   return (
     <div className="relative hidden aspect-[4/5] items-center justify-center overflow-hidden border border-border bg-secondary p-8 lg:flex">
@@ -202,15 +200,7 @@ export function LoginArt() {
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_30%,hsl(43_62%_47%/0.16),transparent_65%)]"
       />
-      <div className="relative z-10 w-full bg-[linear-gradient(135deg,#ffffff_0%,hsl(36_25%_92%)_45%,hsl(43_62%_47%)_100%)] p-[3px] shadow-[0_1px_0_hsl(36_18%_86%)]">
-        <div className="bg-[#f6f6f8] p-4">
-          <img
-            src="/products/logo-nova.jpg"
-            alt="CF Closet"
-            className="block w-full object-contain"
-          />
-        </div>
-      </div>
+      <BrandMark className="relative z-10" />
     </div>
   );
 }
