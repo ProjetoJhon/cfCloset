@@ -19,7 +19,19 @@
     "check:profile": "tsx scripts/profile-check.ts",
     "check:products": "tsx scripts/products-admin-check.ts",
     "check:errors": "tsx scripts/errors-check.ts",
-    "check:db": "tsx scripts/db-check.ts"
+    "check:db": "tsx scripts/db-check.ts",
+    "qa:branch": "tsx db-qa/src/branch.ts",
+    "qa:branches": "tsx db-qa/src/branches.ts",
+    "qa:setup": "tsx db-qa/src/setup.ts",
+    "qa:stage1": "tsx db-qa/src/stage1.ts",
+    "qa:stage2": "tsx db-qa/src/stage2.ts",
+    "qa:stage3": "tsx db-qa/src/stage3.ts",
+    "qa:stage4": "tsx db-qa/src/stage4.ts",
+    "qa:stage5": "tsx db-qa/src/stage5.ts",
+    "qa:stage6": "tsx db-qa/src/stage6.ts",
+    "qa:load": "tsx db-qa/src/load.ts",
+    "qa:all": "tsx db-qa/src/all.ts",
+    "qa:typecheck": "tsc -p db-qa/tsconfig.json"
   },
   "dependencies": {
     "@hono/node-server": "2.0.11",
