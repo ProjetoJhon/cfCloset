@@ -80,7 +80,7 @@ export function Header() {
 
           <Link to="/" className="shrink-0" aria-label="CF Closet — página inicial">
             <img
-              src="/products/logo-marca.jpg"
+              src="/products/logo-marca.png"
               alt="CF Closet | Moda Feminina"
               className="h-10 w-auto lg:h-12"
             />
@@ -198,7 +198,7 @@ export function Header() {
           <div className="absolute inset-y-0 left-0 flex w-[85%] max-w-sm flex-col bg-background">
             <div className="flex h-16 items-center justify-between border-b border-border px-4">
               <img
-                src="/products/logo-marca.jpg"
+                src="/products/logo-marca.png"
                 alt="CF Closet | Moda Feminina"
                 className="h-9 w-auto"
               />
@@ -253,7 +253,7 @@ export function Footer() {
           <div>
             <Link to="/" aria-label="CF Closet — página inicial">
               <img
-                src="/products/logo-marca.jpg"
+                src="/products/logo-marca.png"
                 alt="CF Closet | Moda Feminina"
                 className="h-14 w-auto"
               />

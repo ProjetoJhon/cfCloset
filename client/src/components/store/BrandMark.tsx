@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils";
 
 /** Logo oficial emoldurado pelo degradê da marca (branco → bege → dourado).
- *  A imagem é usada sem filtro nem blend: as cores do arquivo ficam intactas;
- *  o passe-partout usa o mesmo branco do JPG para o fundo desaparecer. */
+ *  A imagem PNG é usada sem filtro nem blend: as cores do arquivo ficam intactas
+ *  e o fundo transparente deixa o passe-partout aparecer. */
 export function BrandMark({ className }: { className?: string }) {
   return (
     <div
@@ -13,7 +13,7 @@ export function BrandMark({ className }: { className?: string }) {
     >
       <div className="bg-[#f6f6f8] p-2 sm:p-4">
         <img
-          src="/products/logo-nova.jpg"
+          src="/products/logo-nova.png"
           alt="CF Closet"
           className="block w-full object-contain"
         />

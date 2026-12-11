@@ -108,7 +108,7 @@ async function sendWelcomeFor(
       to: user.email,
       name: user.name ?? fallbackName ?? "cliente",
       verifyUrl,
-      logoUrl: `${base}/products/logo-nova.jpg`,
+      logoUrl: `${base}/products/logo-nova.png`,
       storeUrl: `${base}/`,
     });
     if (!result.sent) {

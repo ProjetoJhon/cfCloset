@@ -80,7 +80,7 @@ export default function Login() {
       {/* Logo solta no marfim, como na referência: mesma imagem, sem filtro
           nem mistura de cores (os pixels do arquivo ficam intactos). */}
       <img
-        src="/products/logo-nova.jpg"
+        src="/products/logo-nova.png"
         alt="CF Closet"
         className="mx-auto mb-8 block w-full max-w-[350px] object-contain sm:mb-10"
       />
