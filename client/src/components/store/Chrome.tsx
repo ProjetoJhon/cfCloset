@@ -78,13 +78,12 @@ export function Header() {
             <Menu className="h-5 w-5" />
           </button>
 
-          <Link to="/" className="shrink-0">
-            <span className="font-display text-2xl leading-none tracking-tight lg:text-[1.75rem]">
-              CF <span className="text-accent-strong">Closet</span>
-            </span>
-            <span className="mt-0.5 hidden text-[0.5625rem] tracking-[0.22em] text-muted-foreground uppercase lg:block">
-              {BRAND.descriptor}
-            </span>
+          <Link to="/" className="shrink-0" aria-label="CF Closet — página inicial">
+            <img
+              src="/products/logo-marca.jpg"
+              alt="CF Closet | Moda Feminina"
+              className="h-10 w-auto lg:h-12"
+            />
           </Link>
 
           <nav className="ml-4 hidden items-center gap-1 lg:flex">
@@ -198,9 +197,11 @@ export function Header() {
           <div className="absolute inset-0 bg-foreground/40" onClick={() => setMobileOpen(false)} />
           <div className="absolute inset-y-0 left-0 flex w-[85%] max-w-sm flex-col bg-background">
             <div className="flex h-16 items-center justify-between border-b border-border px-4">
-              <span className="font-display text-xl">
-                CF <span className="text-accent-strong">Closet</span>
-              </span>
+              <img
+                src="/products/logo-marca.jpg"
+                alt="CF Closet | Moda Feminina"
+                className="h-9 w-auto"
+              />
               <button onClick={() => setMobileOpen(false)} aria-label="Fechar menu">
                 <X className="h-5 w-5" />
               </button>
@@ -250,11 +251,15 @@ export function Footer() {
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <span className="font-display text-2xl">
-              CF <span className="text-accent-strong">Closet</span>
-            </span>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted-foreground">
-              {BRAND.name} | {BRAND.descriptor}. {BRAND.slogan}. {BRAND.promise}.
+            <Link to="/" aria-label="CF Closet — página inicial">
+              <img
+                src="/products/logo-marca.jpg"
+                alt="CF Closet | Moda Feminina"
+                className="h-14 w-auto"
+              />
+            </Link>
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground">
+              {BRAND.slogan}. {BRAND.promise}.
             </p>
             <div className="mt-4 space-y-2">
               <a
