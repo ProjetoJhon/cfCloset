@@ -74,11 +74,11 @@ export default function Login() {
         <img
           src="/products/logo-nova.png"
           alt="CF Closet | Moda Feminina"
-          className="w-[180px] sm:w-[210px]"
+          className="w-[300px] max-w-full"
         />
 
         <h1 className="mt-9 text-center font-display text-[2rem] leading-[1.08] text-primary sm:text-[2.6rem]">
-          Seja bem-vinda ao CF Closet
+          Seja bem-vinda
         </h1>
         <p className="mt-3 max-w-[430px] text-center text-[0.95rem] leading-relaxed text-muted-foreground sm:text-base">
           Entre para descobrir novidades exclusivas e acompanhar seus pedidos
