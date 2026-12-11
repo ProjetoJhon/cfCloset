@@ -78,7 +78,7 @@ export default function Login() {
 
   return (
     <main className="mx-auto w-full max-w-[600px] px-4 pb-16 pt-10 sm:pt-14">
-      <BrandMark className="mx-auto mb-10 max-w-[560px] sm:mb-12" />
+      <BrandMark className="mx-auto mb-10 max-w-[490px] sm:mb-12" />
 
       <div className="mx-auto max-w-[520px]">
         <h1 className="text-center font-display text-4xl leading-tight sm:text-5xl">
