@@ -32,17 +32,8 @@ function GoogleIcon() {
   );
 }
 
-/** Ícone do Facebook (marca), sem dependência externa. */
-function FacebookIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-      <path
-        fill="#1877F2"
-        d="M24 12a12 12 0 1 0-13.88 11.85v-8.38H7.08V12h3.04V9.36c0-3 1.79-4.67 4.53-4.67 1.31 0 2.68.23 2.68.23v2.95h-1.51c-1.49 0-1.95.92-1.95 1.87V12h3.32l-.53 3.47h-2.79v8.38A12 12 0 0 0 24 12Z"
-      />
-    </svg>
-  );
-}
+/** Selos verdadeiros da loja (ver Chrome/Checkout/Home). */
+const TRUST = ["Compra 100% Segura", "Frete Grátis acima de R$ 299", "Trocas em até 7 dias"];
 
 export default function Login() {
   const { login, user } = useAuth();
@@ -76,26 +67,32 @@ export default function Login() {
   if (user) return <Redirect to="/minha-conta" />;
 
   return (
-    <main className="mx-auto w-full max-w-[600px] px-4 pb-16 pt-10 sm:pt-14">
-      {/* Logo solta no marfim, como na referência: mesma imagem, sem filtro
-          nem mistura de cores (os pixels do arquivo ficam intactos). */}
-      <img
-        src="/products/logo-nova.png"
-        alt="CF Closet"
-        className="mx-auto mb-8 block w-full max-w-[350px] object-contain sm:mb-10"
-      />
+    <main className="bg-background">
+      {/* Coluna única centralizada. */}
+      <div className="mx-auto flex w-full max-w-[560px] flex-col items-center px-5 pb-14 pt-12 sm:pb-16 sm:pt-16">
+        {/* Logo solta no marfim, sem filtro: os pixels do arquivo ficam intactos. */}
+        <img
+          src="/products/logo-nova.png"
+          alt="CF Closet | Moda Feminina"
+          className="w-[180px] sm:w-[210px]"
+        />
 
-      <div className="mx-auto max-w-[520px]">
-        <h1 className="text-center font-display text-4xl leading-tight sm:text-5xl">
-          Entrar na sua conta
-        </h1>
-        <p className="mt-3 text-center text-base text-muted-foreground sm:text-lg">
+        <h1 className="mt-9 text-center font-display text-[2rem] leading-[1.08] text-primary sm:text-[2.6rem]">
           Seja bem-vinda ao CF Closet
+        </h1>
+        <p className="mt-3 max-w-[430px] text-center text-[0.95rem] leading-relaxed text-muted-foreground sm:text-base">
+          Entre para descobrir novidades exclusivas e acompanhar seus pedidos
         </p>
 
-        <form onSubmit={onSubmit} className="mt-9 space-y-5">
-          <div className="space-y-1.5">
-            <Label htmlFor="email">E-mail</Label>
+        <p className="mt-6 rounded-full bg-primary px-5 py-2 text-center text-xs font-medium tracking-wide text-primary-foreground sm:text-[0.8125rem]">
+          5% OFF pagando no Pix
+        </p>
+
+        <form onSubmit={onSubmit} className="mt-8 w-full space-y-5">
+          <div className="space-y-2">
+            <Label htmlFor="email" className="text-[0.8125rem] font-medium text-foreground/80">
+              E-mail
+            </Label>
             <Input
               id="email"
               type="email"
@@ -104,19 +101,21 @@ export default function Login() {
               required
               autoComplete="email"
               placeholder="seu@email.com"
-              className="h-14 rounded-lg bg-card px-4 text-base shadow-none"
+              className="h-12 rounded-lg border-input bg-card px-4 text-base shadow-none focus-visible:ring-1 focus-visible:ring-primary"
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex items-center justify-between gap-3">
-              <Label htmlFor="password">Senha</Label>
+              <Label htmlFor="password" className="text-[0.8125rem] font-medium text-foreground/80">
+                Senha
+              </Label>
               <a
                 href={BRAND.instagram}
                 target="_blank"
                 rel="noreferrer"
                 title="Fale com a gente no Instagram para redefinir sua senha"
-                className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                className="text-[0.8125rem] font-medium text-primary underline-offset-4 hover:underline"
               >
                 Esqueceu a senha?
               </a>
@@ -130,7 +129,7 @@ export default function Login() {
                 required
                 autoComplete="current-password"
                 placeholder="Sua senha"
-                className="h-14 rounded-lg bg-card px-4 pr-12 text-base shadow-none"
+                className="h-12 rounded-lg border-input bg-card px-4 pr-12 text-base shadow-none focus-visible:ring-1 focus-visible:ring-primary"
               />
               <button
                 type="button"
@@ -143,47 +142,53 @@ export default function Login() {
             </div>
           </div>
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
 
           <Button
             type="submit"
-            className="h-14 w-full rounded-lg text-base"
             disabled={busy}
+            className="h-12 w-full rounded-md text-[0.8rem] font-semibold tracking-[0.18em] uppercase shadow-lg shadow-primary/25"
           >
-            {busy ? "Entrando…" : "Entrar"}
+            {busy ? "Entrando…" : "Entrar na conta"}
           </Button>
         </form>
 
-        <p className="my-6 text-center text-sm text-muted-foreground">ou</p>
-
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            aria-disabled="true"
-            title="Login com Google em breve"
-            className="flex h-14 cursor-default items-center justify-center rounded-lg border border-input bg-card shadow-sm"
-          >
-            <GoogleIcon />
-          </button>
-          <button
-            type="button"
-            aria-disabled="true"
-            title="Login com Facebook em breve"
-            className="flex h-14 cursor-default items-center justify-center rounded-lg border border-input bg-card shadow-sm"
-          >
-            <FacebookIcon />
-          </button>
-        </div>
-
-        <p className="mt-7 text-center text-sm text-muted-foreground">
-          Ainda não tem conta?{" "}
+        <p className="mt-4 text-center text-sm text-foreground/85">
+          Novo por aqui?{" "}
           <Link
             to="/cadastro"
-            className="font-medium text-foreground underline underline-offset-4 hover:text-accent-strong"
+            className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
           >
-            Cadastre-se
+            Criar conta
           </Link>
         </p>
+
+        <ul className="mt-9 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-center text-[0.7rem] text-muted-foreground sm:text-xs">
+          {TRUST.map((item, i) => (
+            <li key={item} className="flex items-center gap-2.5">
+              {i > 0 && (
+                <span aria-hidden="true" className="text-border">
+                  ·
+                </span>
+              )}
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+
+        <button
+          type="button"
+          aria-disabled="true"
+          title="Login com Google em breve"
+          className="mt-7 inline-flex cursor-default items-center gap-2.5 text-sm font-medium text-foreground/75"
+        >
+          <GoogleIcon />
+          Entrar com o Google
+        </button>
       </div>
     </main>
   );
