@@ -69,12 +69,12 @@ export default function Login() {
   return (
     <main className="bg-background">
       {/* Coluna única centralizada. */}
-      <div className="mx-auto flex w-full max-w-[560px] flex-col items-center px-5 pb-14 pt-12 sm:pb-16 sm:pt-16">
+      <div className="mx-auto flex w-full max-w-[560px] flex-col items-center px-5 pb-14 pt-0 sm:pb-16">
         {/* Logo solta no marfim, sem filtro: os pixels do arquivo ficam intactos. */}
         <img
           src="/products/logo-nova.png"
           alt="CF Closet | Moda Feminina"
-          className="w-[300px] max-w-full"
+          className="-mt-3 w-[300px] max-w-full sm:-mt-6"
         />
 
         <h1 className="mt-9 text-center font-display text-[2rem] leading-[1.08] text-primary sm:text-[2.6rem]">
