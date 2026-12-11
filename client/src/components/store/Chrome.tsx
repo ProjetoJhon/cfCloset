@@ -47,13 +47,11 @@ export function Header() {
   const { count, openCart } = useCart();
   const [location, navigate] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [term, setTerm] = useState("");
   const [openMenu, setOpenMenu] = useState<string | null>(null);
 
   useEffect(() => {
     setMobileOpen(false);
-    setSearchOpen(false);
     setOpenMenu(null);
   }, [location]);
 
@@ -62,7 +60,6 @@ export function Header() {
     const q = term.trim();
     if (!q) return;
     navigate(`/busca?q=${encodeURIComponent(q)}`);
-    setSearchOpen(false);
   }
 
   return (
@@ -147,17 +144,9 @@ export function Header() {
               </div>
             </form>
 
-            <button
-              className="p-2 md:hidden"
-              onClick={() => setSearchOpen((v) => !v)}
-              aria-label="Buscar"
-            >
-              <Search className="h-5 w-5" />
-            </button>
-
             <Link
               to={user ? "/minha-conta" : "/login"}
-              className="hidden p-2 sm:block"
+              className="p-2"
               aria-label={user ? "Minha conta" : "Entrar"}
             >
               <User className="h-5 w-5" />
@@ -174,21 +163,19 @@ export function Header() {
           </div>
         </div>
 
-        {searchOpen && (
-          <form onSubmit={submitSearch} className="border-t border-border px-4 py-3 md:hidden">
-            <div className="flex h-10 items-center border border-border bg-card px-3">
-              <Search className="h-4 w-4 text-muted-foreground" />
-              <input
-                autoFocus
-                value={term}
-                onChange={(e) => setTerm(e.target.value)}
-                placeholder="Buscar peças, marcas…"
-                className="w-full bg-transparent px-2 text-sm outline-none"
-                aria-label="Buscar produtos"
-              />
-            </div>
-          </form>
-        )}
+        {/* Busca sempre visível no mobile: o campo fica na segunda linha do header. */}
+        <form onSubmit={submitSearch} className="border-t border-border px-4 py-2 md:hidden">
+          <div className="flex h-10 items-center border border-border bg-card px-3">
+            <Search className="h-4 w-4 text-muted-foreground" />
+            <input
+              value={term}
+              onChange={(e) => setTerm(e.target.value)}
+              placeholder="Buscar peças, marcas…"
+              className="w-full bg-transparent px-2 text-sm outline-none placeholder:text-muted-foreground"
+              aria-label="Buscar produtos"
+            />
+          </div>
+        </form>
       </header>
 
       {/* Menu mobile */}
