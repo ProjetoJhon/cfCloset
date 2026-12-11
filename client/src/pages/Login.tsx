@@ -82,7 +82,7 @@ export default function Login() {
       <img
         src="/products/logo-nova.jpg"
         alt="CF Closet"
-        className="mx-auto mb-10 block w-full max-w-[452px] object-contain sm:mb-12"
+        className="mx-auto mb-8 block w-full max-w-[200px] object-contain sm:mb-10"
       />
 
       <div className="mx-auto max-w-[520px]">
