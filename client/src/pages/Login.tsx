@@ -5,7 +5,6 @@ import { useAuth } from "@/_core/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { BrandMark } from "@/components/store/BrandMark";
 import { errorMessage } from "@/lib/errors";
 import { BRAND } from "@shared/catalog";
 
@@ -78,7 +77,13 @@ export default function Login() {
 
   return (
     <main className="mx-auto w-full max-w-[600px] px-4 pb-16 pt-10 sm:pt-14">
-      <BrandMark className="mx-auto mb-10 max-w-[490px] sm:mb-12" />
+      {/* Logo solta no marfim, como na referência: mesma imagem, sem filtro
+          nem mistura de cores (os pixels do arquivo ficam intactos). */}
+      <img
+        src="/products/logo-nova.jpg"
+        alt="CF Closet"
+        className="mx-auto mb-10 block w-full max-w-[452px] object-contain sm:mb-12"
+      />
 
       <div className="mx-auto max-w-[520px]">
         <h1 className="text-center font-display text-4xl leading-tight sm:text-5xl">
