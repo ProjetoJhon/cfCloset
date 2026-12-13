@@ -66,7 +66,7 @@ export function Header() {
     <>
       <AnnouncementBar />
       <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:h-20 lg:gap-6">
+        <div className="relative mx-auto flex h-[102px] max-w-7xl items-center gap-3 px-4 sm:px-6 lg:gap-6">
           <button
             className="-ml-1 p-2 lg:hidden"
             onClick={() => setMobileOpen(true)}
@@ -75,11 +75,15 @@ export function Header() {
             <Menu className="h-5 w-5" />
           </button>
 
-          <Link to="/" className="shrink-0" aria-label="CF Closet — página inicial">
+          <Link
+            to="/"
+            className="absolute left-1/2 -translate-x-1/2 shrink-0"
+            aria-label="CF Closet — página inicial"
+          >
             <img
               src="/products/logo-marca.png"
               alt="CF Closet | Moda Feminina"
-              className="h-10 w-auto lg:h-12"
+              className="h-20 w-auto"
             />
           </Link>
 
