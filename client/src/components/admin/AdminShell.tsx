@@ -20,7 +20,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <header className="border-b border-border bg-background">
         <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center gap-4 px-4 sm:px-6">
           <Link to="/" className="shrink-0" aria-label="CF Closet — página inicial">
-            <img src="/products/logo-marca.png" alt="CF Closet | Moda Feminina" className="h-12 w-auto" />
+            <img src="/products/logo-marca.png" alt="CF Closet | Moda Feminina" className="h-14 w-auto max-w-[9rem] object-contain" />
           </Link>
           <span className="border-l border-border pl-4 text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
             Painel da loja
