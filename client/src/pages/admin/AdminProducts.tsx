@@ -79,14 +79,20 @@ export default function AdminProducts() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmBulk, setConfirmBulk] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [pendingImages, setPendingImages] = useState<{ id: string; src: string; name: string }[]>([]);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [imageProgress, setImageProgress] = useState({ done: 0, total: 0 });
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const objectUrls = useRef(new Set<string>());
 
   useEffect(() => {
-    if (!imagePreview) return;
-    return () => URL.revokeObjectURL(imagePreview);
-  }, [imagePreview]);
+    return () => {
+      for (const url of objectUrls.current) URL.revokeObjectURL(url);
+      objectUrls.current.clear();
+    };
+  }, []);
+
+  const productImages = form.images.length > 0 ? form.images : form.imageUrl ? [form.imageUrl] : [];
 
   function openNew() {
     setForm(EMPTY);
@@ -95,7 +101,7 @@ export default function AdminProducts() {
     setEditing(null);
     setIsNew(true);
     setError(null);
-    setImagePreview(null);
+    setPendingImages([]);
   }
 
   function openEdit(p: ProductRow) {
@@ -105,67 +111,110 @@ export default function AdminProducts() {
     setEditing(p);
     setIsNew(false);
     setError(null);
-    setImagePreview(null);
+    setPendingImages([]);
   }
 
   function close() {
     setEditing(null);
     setIsNew(false);
     setError(null);
-    setImagePreview(null);
+    setPendingImages([]);
   }
 
-  async function uploadProductImage(file: File) {
+  function removePendingImage(id: string) {
+    setPendingImages((current) => {
+      const image = current.find((item) => item.id === id);
+      if (image) {
+        URL.revokeObjectURL(image.src);
+        objectUrls.current.delete(image.src);
+      }
+      return current.filter((item) => item.id !== id);
+    });
+  }
+
+  async function uploadProductImages(files: File[]) {
     if (uploadingImage) return;
-    const supportedTypes = ["image/jpeg", "image/png", "image/webp", "image/avif"];
-    if (!supportedTypes.includes(file.type)) {
-      setError("Formato não aceito. Escolha uma imagem JPG, PNG, WEBP ou AVIF.");
+    if (files.length === 0) return;
+    const capacity = 8 - productImages.length;
+    if (capacity <= 0) {
+      setError("Este produto já tem o limite de 8 fotos.");
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
-      setError("A imagem deve ter no máximo 8 MB.");
+    if (files.length > capacity) {
+      setError(`Você pode adicionar mais ${capacity} ${capacity === 1 ? "foto" : "fotos"} (limite de 8 por produto).`);
+      return;
+    }
+    const supportedTypes = ["image/jpeg", "image/png", "image/webp", "image/avif"];
+    const unsupported = files.find((file) => !supportedTypes.includes(file.type));
+    if (unsupported) {
+      setError(`“${unsupported.name}” não está em um formato aceito. Use JPG, PNG, WEBP ou AVIF.`);
+      return;
+    }
+    const tooLarge = files.find((file) => file.size > 8 * 1024 * 1024);
+    if (tooLarge) {
+      setError(`“${tooLarge.name}” excede o limite de 8 MB.`);
       return;
     }
 
     setError(null);
-    setImagePreview(URL.createObjectURL(file));
-    setForm((current) => ({ ...current, imageUrl: "" }));
+    const queued = files.map((file) => {
+      const src = URL.createObjectURL(file);
+      objectUrls.current.add(src);
+      return { id: crypto.randomUUID(), src, name: file.name };
+    });
+    setPendingImages((current) => [...current, ...queued]);
     setUploadingImage(true);
-    try {
-      const { key, uploadUrl, publicPath } = await requestImageUpload.mutateAsync({
-        name: file.name,
-        contentType: file.type,
-      });
-      const response = await fetch(uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": file.type },
-        body: file,
-      });
-      if (!response.ok) throw new Error("O envio da imagem não foi concluído. Tente novamente.");
-      await commitImageUpload.mutateAsync({ key, name: file.name });
-      setForm((current) => ({
-        ...current,
-        imageUrl: publicPath,
-        images: current.images.length > 1 ? [publicPath, ...current.images.slice(1)] : [publicPath],
-      }));
-      setImagePreview(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível enviar a imagem. Tente novamente.");
-    } finally {
-      setUploadingImage(false);
+    setImageProgress({ done: 0, total: files.length });
+    const failures: string[] = [];
+    for (const [index, file] of files.entries()) {
+      const preview = queued[index];
+      try {
+        const { key, uploadUrl, publicPath } = await requestImageUpload.mutateAsync({ name: file.name, contentType: file.type });
+        const response = await fetch(uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+        if (!response.ok) throw new Error("O envio não foi concluído.");
+        await commitImageUpload.mutateAsync({ key, name: file.name });
+        setForm((current) => {
+          const currentImages = current.images.length > 0 ? current.images : current.imageUrl ? [current.imageUrl] : [];
+          const images = [...currentImages, publicPath];
+          return { ...current, imageUrl: current.imageUrl || publicPath, images };
+        });
+      } catch {
+        failures.push(file.name);
+      } finally {
+        removePendingImage(preview.id);
+        setImageProgress({ done: index + 1, total: files.length });
+      }
     }
+    if (failures.length > 0) {
+      setError(`Não foi possível enviar ${failures.length === 1 ? "a foto" : "algumas fotos"}: ${failures.join(", ")}. Tente novamente.`);
+    }
+    setUploadingImage(false);
   }
 
-  function onImageSelected(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+  function setPrimaryImage(url: string) {
+    setForm((current) => {
+      const currentImages = current.images.length > 0 ? current.images : current.imageUrl ? [current.imageUrl] : [];
+      return { ...current, imageUrl: url, images: [url, ...currentImages.filter((image) => image !== url)] };
+    });
+  }
+
+  function removeProductImage(url: string) {
+    setForm((current) => {
+      const currentImages = current.images.length > 0 ? current.images : current.imageUrl ? [current.imageUrl] : [];
+      const images = currentImages.filter((image) => image !== url);
+      return { ...current, imageUrl: images[0] ?? "", images };
+    });
+  }
+
+  function onImagesSelected(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
     event.target.value = "";
-    if (file) void uploadProductImage(file);
+    void uploadProductImages(files);
   }
 
-  function onImageDrop(event: DragEvent<HTMLDivElement>) {
+  function onImagesDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
-    const file = event.dataTransfer.files?.[0];
-    if (file) void uploadProductImage(file);
+    void uploadProductImages(Array.from(event.dataTransfer.files));
   }
 
   async function save() {
@@ -442,7 +491,7 @@ export default function AdminProducts() {
                   Preencha as informações e envie uma imagem para publicar na loja.
                 </p>
               </div>
-              <button onClick={close} aria-label="Fechar">
+              <button onClick={close} aria-label="Fechar" disabled={busy || uploadingImage}>
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -565,45 +614,89 @@ export default function AdminProducts() {
                   </section>
                 </div>
 
-                <aside className="space-y-3 lg:border-l lg:border-border lg:pl-6">
+                <aside className="space-y-4 lg:border-l lg:border-border lg:pl-6">
                   <div>
-                    <h3 className="text-sm font-semibold">Imagem principal *</h3>
-                    <p className="mt-0.5 text-xs text-muted-foreground">Esta é a primeira foto que aparece no catálogo.</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold">Fotos do produto *</h3>
+                      <span className="text-xs text-muted-foreground">{productImages.length}/8</span>
+                    </div>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                      Adicione até 8 fotos. A foto principal aparece primeiro no catálogo.
+                    </p>
                   </div>
-                  <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={onImageSelected} className="sr-only" aria-label="Escolher imagem do produto" />
+                  <input ref={imageInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif" onChange={onImagesSelected} className="sr-only" aria-label="Escolher fotos do produto" />
                   <div
                     onDragOver={(e) => e.preventDefault()}
-                    onDrop={onImageDrop}
-                    className="group relative aspect-[4/5] overflow-hidden border border-dashed border-border bg-secondary/50"
-                  >
-                    {imagePreview || form.imageUrl ? (
-                      <img src={imagePreview ?? form.imageUrl} alt="Prévia da imagem principal" className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="flex h-full flex-col items-center justify-center gap-3 px-5 text-center text-muted-foreground">
-                        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-background text-accent-strong">
-                          <ImagePlus className="h-7 w-7" />
-                        </span>
-                        <span className="text-sm font-medium text-foreground">Adicione uma foto do produto</span>
-                        <span className="text-xs leading-relaxed">Arraste a imagem para cá ou escolha um arquivo.</span>
-                      </div>
+                    onDrop={onImagesDrop}
+                    onClick={() => !uploadingImage && imageInputRef.current?.click()}
+                    onKeyDown={(e) => {
+                      if ((e.key === "Enter" || e.key === " ") && !uploadingImage) imageInputRef.current?.click();
+                    }}
+                    role="button"
+                    tabIndex={uploadingImage ? -1 : 0}
+                    aria-label="Adicionar fotos do produto"
+                    className={cn(
+                      "flex min-h-32 flex-col items-center justify-center gap-2 border border-dashed border-border bg-secondary/40 px-4 py-5 text-center transition-colors",
+                      !uploadingImage && "cursor-pointer hover:border-accent-strong hover:bg-secondary/70",
                     )}
-                    {uploadingImage && (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-foreground/60 text-white">
-                        <LoaderCircle className="h-7 w-7 animate-spin" />
-                        <span className="text-sm font-medium">Enviando imagem…</span>
-                      </div>
+                  >
+                    {uploadingImage ? (
+                      <>
+                        <LoaderCircle className="h-6 w-6 animate-spin text-accent-strong" />
+                        <span className="text-sm font-medium">Enviando foto {imageProgress.done + 1} de {imageProgress.total}…</span>
+                      </>
+                    ) : (
+                      <>
+                        <ImagePlus className="h-7 w-7 text-accent-strong" />
+                        <span className="text-sm font-medium text-foreground">Arraste as fotos até aqui</span>
+                        <span className="text-xs text-muted-foreground">ou clique para procurar no dispositivo</span>
+                      </>
                     )}
                   </div>
-                  <Button type="button" variant="outline" className="w-full" onClick={() => imageInputRef.current?.click()} disabled={uploadingImage}>
+                  <Button type="button" variant="outline" className="w-full" onClick={() => imageInputRef.current?.click()} disabled={uploadingImage || productImages.length >= 8}>
                     {uploadingImage ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                    {form.imageUrl ? "Trocar imagem" : "Escolher imagem"}
+                    {productImages.length > 0 ? "Adicionar mais fotos" : "Escolher fotos"}
                   </Button>
-                  <p className="text-center text-[0.6875rem] leading-relaxed text-muted-foreground">JPG, PNG, WEBP ou AVIF · até 8 MB</p>
-                  {form.imageUrl && !uploadingImage && (
-                    <p className="flex items-center justify-center gap-1.5 text-xs text-emerald-700">
-                      <Check className="h-3.5 w-3.5" /> Imagem enviada e pronta para salvar
-                    </p>
+                  <p className="text-center text-[0.6875rem] leading-relaxed text-muted-foreground">JPG, PNG, WEBP ou AVIF · até 8 MB por foto</p>
+                  {(productImages.length > 0 || pendingImages.length > 0) && (
+                    <div className="grid grid-cols-2 gap-3">
+                      {productImages.map((url, index) => (
+                        <div key={`${url}-${index}`} className="group relative overflow-hidden border border-border bg-card">
+                          <button type="button" onClick={() => setPrimaryImage(url)} disabled={uploadingImage} className="block w-full text-left disabled:cursor-default">
+                            <div className="relative aspect-[4/5] bg-secondary">
+                              <img src={url} alt={`Foto ${index + 1} do produto`} className="h-full w-full object-cover" />
+                              {form.imageUrl === url && (
+                                <span className="absolute top-2 left-2 bg-primary px-2 py-1 text-[0.625rem] font-medium text-primary-foreground">Principal</span>
+                              )}
+                            </div>
+                            <span className="block truncate px-2 py-2 text-center text-[0.6875rem] text-muted-foreground">
+                              {form.imageUrl === url ? "Foto de capa" : "Usar como capa"}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeProductImage(url)}
+                            disabled={uploadingImage}
+                            aria-label={`Remover foto ${index + 1}`}
+                            title="Remover foto"
+                            className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center bg-background/90 text-foreground shadow transition-colors hover:bg-destructive hover:text-destructive-foreground disabled:hidden"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
+                      {pendingImages.map((image) => (
+                        <div key={image.id} className="relative aspect-[4/5] overflow-hidden border border-border bg-secondary">
+                          <img src={image.src} alt={`Enviando ${image.name}`} className="h-full w-full object-cover opacity-60" />
+                          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-foreground/35 text-white">
+                            <LoaderCircle className="h-6 w-6 animate-spin" />
+                            <span className="max-w-full truncate px-2 text-[0.6875rem]">{image.name}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   )}
+                  {form.imageUrl && !uploadingImage && <p className="flex items-center justify-center gap-1.5 text-xs text-emerald-700"><Check className="h-3.5 w-3.5" /> Fotos prontas para salvar</p>}
                 </aside>
               </div>
             </div>
