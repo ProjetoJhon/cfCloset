@@ -1,7 +1,7 @@
-// ── Teste E2E da gestão de produtos (exclusiva do master) ───────────────────
+// ── Teste E2E da gestão de produtos (admin e master) ────────────────────────
 // Cobre: criar, editar, excluir em lote, excluir individual e a barreira de
-// permissão para contas user/admin. Roda contra a API local (:3001), limpa os
-// produtos e a conta de teste ao final.
+// permissão para contas comuns (user). Roda contra a API local (:3001), limpa
+// os produtos e a conta de teste ao final.
 //
 //   $env:MASTER_EMAIL="trabalhojonatha@hotmail.com"
 //   $env:MASTER_PASSWORD="ProjetoJhon"
@@ -157,13 +157,24 @@ async function main() {
       "FORBIDDEN",
     );
 
-    // Promovido a admin: continua sem acesso à gestão de produtos.
+    // Promovido a admin: passa a ter a mesma permissão de catálogo do master.
     await db.update(users).set({ role: "admin" }).where(eq(users.id, signup.id));
-    await expectCode(
-      "admin não pode excluir em lote",
-      () => normal.trpc.admin.deleteProducts.mutate({ ids: [first.id] }),
-      "FORBIDDEN",
+    const adminCreated = await normal.trpc.admin.createProduct.mutate(
+      productInput(`${baseSlug}-admin`, "Item criado pelo admin"),
     );
+    createdIds.push(adminCreated.id);
+    adminCreated.id ? ok("admin pode criar produto") : fail("admin pode criar produto", adminCreated);
+
+    const adminEdited = await normal.trpc.admin.updateProduct.mutate({
+      id: adminCreated.id,
+      name: "Item criado pelo admin (editado)",
+    });
+    adminEdited.name === "Item criado pelo admin (editado)"
+      ? ok("admin pode editar produto")
+      : fail("admin pode editar produto", adminEdited);
+
+    const adminBulk = await normal.trpc.admin.deleteProducts.mutate({ ids: [adminCreated.id] });
+    adminBulk.deleted === 1 ? ok("admin pode excluir em lote", adminBulk) : fail("admin pode excluir em lote", adminBulk);
 
     const single = await trpc.admin.deleteProduct.mutate({ id: first.id });
     single.ok ? ok("excluir produto individual") : fail("excluir produto individual", single);

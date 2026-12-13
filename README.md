@@ -64,7 +64,7 @@ pnpm db:generate  # gera migration a partir do schema
 pnpm db:migrate   # aplica migrations
 pnpm master:create "Nome completo" email@exemplo.com "senha"  # cria/atualiza a conta master
 pnpm check:profile  # testa cadastro, perfil, senha e cartões pela API real
-pnpm check:products # testa criar/editar/excluir em lote e a permissão master
+pnpm check:products # testa criar/editar/excluir em lote e as permissões de admin/master
 pnpm check:db       # conexão, schema, integridade e CRUD direto no Postgres
 ```
 
@@ -86,10 +86,10 @@ quando todas as verificações passam.
 ## Papéis de acesso
 
 - `user` — cliente da loja
-- `admin` — visão geral e pedidos
-- `master` — tudo, incluindo **gestão de produtos** (criar, editar, excluir e seleção em lote) e alterar o papel de outras contas
+- `admin` — visão geral, pedidos, estatísticas e **gestão do catálogo** (criar, editar, excluir e seleção em lote)
+- `master` — tudo o que o admin faz, mais **alterar o papel de outras contas**
 
-A página `/admin/produtos` é exclusiva do master. Ela lista todo o catálogo e
+A página `/admin/produtos` é liberada para admin e master. Ela lista todo o catálogo e
 permite incluir novos itens, abrir qualquer produto para edição (nome, preço,
 estoque, imagens, selos…), excluir um item ou marcar vários e excluir em lote.
 

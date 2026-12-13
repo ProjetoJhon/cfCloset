@@ -2,7 +2,7 @@
 // Camadas de acesso:
 //   publicProcedure    — catálogo, cadastro, login, webhooks de pagamento
 //   protectedProcedure — carrinho/checkout, meus pedidos, meu perfil
-//   staffProcedure     — admin e master: catálogo + todos os pedidos
+//   staffProcedure     — admin e master: catálogo (incluir/editar/excluir) + todos os pedidos
 //   masterProcedure    — só master: gestão de papéis
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
@@ -821,7 +821,7 @@ const adminRouter = router({
 
   products: staffProcedure.query(() => q.listAllProductsAdmin()),
 
-  createProduct: masterProcedure.input(productInputSchema).mutation(async ({ input }) => {
+  createProduct: staffProcedure.input(productInputSchema).mutation(async ({ input }) => {
     assertProductPrices(input);
     try {
       return await q.createProduct({ ...input, compareAtCents: input.compareAtCents ?? null });
@@ -838,7 +838,7 @@ const adminRouter = router({
     }
   }),
 
-  updateProduct: masterProcedure
+  updateProduct: staffProcedure
     .input(productInputSchema.partial().extend({ id: z.uuid() }))
     .mutation(async ({ input }) => {
       const { id, ...rest } = input;
@@ -867,7 +867,7 @@ const adminRouter = router({
       }
     }),
 
-  deleteProduct: masterProcedure.input(z.object({ id: z.uuid("Selecione um produto válido para excluir.") })).mutation(async ({ input }) => {
+  deleteProduct: staffProcedure.input(z.object({ id: z.uuid("Selecione um produto válido para excluir.") })).mutation(async ({ input }) => {
     try {
       const row = await q.deleteProduct(input.id);
       if (!row) {
@@ -890,7 +890,7 @@ const adminRouter = router({
     }
   }),
 
-  deleteProducts: masterProcedure
+  deleteProducts: staffProcedure
     .input(
       z.object({
         ids: z

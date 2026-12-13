@@ -149,7 +149,7 @@ export default function App() {
           <StaffOnly><AdminHome /></StaffOnly>
         </Route>
         <Route path="/admin/produtos">
-          <MasterOnly><AdminProducts /></MasterOnly>
+          <StaffOnly><AdminProducts /></StaffOnly>
         </Route>
         <Route path="/admin/pedidos">
           <StaffOnly><AdminOrders /></StaffOnly>
