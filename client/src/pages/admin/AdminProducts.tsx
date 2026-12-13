@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Plus, Pencil, Trash2, X, Search, Store } from "lucide-react";
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { Plus, Pencil, Trash2, X, Search, Store, ImagePlus, Upload, LoaderCircle, Check } from "lucide-react";
 import { trpc } from "@/_core/trpc";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
@@ -64,6 +64,8 @@ export default function AdminProducts() {
   const update = trpc.admin.updateProduct.useMutation();
   const remove = trpc.admin.deleteProduct.useMutation();
   const removeMany = trpc.admin.deleteProducts.useMutation();
+  const requestImageUpload = trpc.files.uploadUrl.useMutation();
+  const commitImageUpload = trpc.files.commit.useMutation();
 
   const [editing, setEditing] = useState<ProductRow | null>(null);
   const [isNew, setIsNew] = useState(false);
@@ -77,6 +79,14 @@ export default function AdminProducts() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmBulk, setConfirmBulk] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!imagePreview) return;
+    return () => URL.revokeObjectURL(imagePreview);
+  }, [imagePreview]);
 
   function openNew() {
     setForm(EMPTY);
@@ -85,6 +95,7 @@ export default function AdminProducts() {
     setEditing(null);
     setIsNew(true);
     setError(null);
+    setImagePreview(null);
   }
 
   function openEdit(p: ProductRow) {
@@ -94,12 +105,67 @@ export default function AdminProducts() {
     setEditing(p);
     setIsNew(false);
     setError(null);
+    setImagePreview(null);
   }
 
   function close() {
     setEditing(null);
     setIsNew(false);
     setError(null);
+    setImagePreview(null);
+  }
+
+  async function uploadProductImage(file: File) {
+    if (uploadingImage) return;
+    const supportedTypes = ["image/jpeg", "image/png", "image/webp", "image/avif"];
+    if (!supportedTypes.includes(file.type)) {
+      setError("Formato não aceito. Escolha uma imagem JPG, PNG, WEBP ou AVIF.");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setError("A imagem deve ter no máximo 8 MB.");
+      return;
+    }
+
+    setError(null);
+    setImagePreview(URL.createObjectURL(file));
+    setForm((current) => ({ ...current, imageUrl: "" }));
+    setUploadingImage(true);
+    try {
+      const { key, uploadUrl, publicPath } = await requestImageUpload.mutateAsync({
+        name: file.name,
+        contentType: file.type,
+      });
+      const response = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!response.ok) throw new Error("O envio da imagem não foi concluído. Tente novamente.");
+      await commitImageUpload.mutateAsync({ key, name: file.name });
+      setForm((current) => ({
+        ...current,
+        imageUrl: publicPath,
+        images: current.images.length > 1 ? [publicPath, ...current.images.slice(1)] : [publicPath],
+      }));
+      setImagePreview(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível enviar a imagem. Tente novamente.");
+    } finally {
+      setUploadingImage(false);
+    }
+  }
+
+  function onImageSelected(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) void uploadProductImage(file);
+  }
+
+  function onImageDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    const file = event.dataTransfer.files?.[0];
+    if (file) void uploadProductImage(file);
   }
 
   async function save() {
@@ -368,149 +434,184 @@ export default function AdminProducts() {
       {/* Modal de formulário */}
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-foreground/40 p-4">
-          <div className="my-8 w-full max-w-2xl border border-border bg-background">
-            <div className="flex items-center justify-between border-b border-border px-5 py-4">
-              <h2 className="font-display text-xl">{isNew ? "Novo produto" : "Editar produto"}</h2>
+          <div className="my-4 flex max-h-[calc(100vh-2rem)] w-full max-w-5xl flex-col border border-border bg-background shadow-2xl sm:my-8 sm:max-h-[calc(100vh-4rem)]">
+            <div className="flex items-center justify-between border-b border-border px-5 py-4 sm:px-7">
+              <div>
+                <h2 className="font-display text-2xl">{isNew ? "Adicionar produto" : "Editar produto"}</h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Preencha as informações e envie uma imagem para publicar na loja.
+                </p>
+              </div>
               <button onClick={close} aria-label="Fechar">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="max-h-[70vh] space-y-4 overflow-y-auto px-5 py-5">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label>Nome</Label>
-                  <Input
-                    value={form.name}
-                    onChange={(e) => {
-                      const name = e.target.value;
-                      setForm((f) => ({ ...f, name, slug: isNew ? slugify(name) : f.slug }));
-                    }}
-                  />
+            <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
+              {error && (
+                <p role="alert" className="mb-5 border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+                  {error}
+                </p>
+              )}
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+                <div className="space-y-6">
+                  <section className="space-y-4">
+                    <div>
+                      <h3 className="text-sm font-semibold">Informações do produto</h3>
+                      <p className="mt-0.5 text-xs text-muted-foreground">Nome, categoria e identificação na loja.</p>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label>Nome do produto *</Label>
+                        <Input
+                          autoFocus
+                          value={form.name}
+                          onChange={(e) => {
+                            const name = e.target.value;
+                            setForm((f) => ({ ...f, name, slug: isNew ? slugify(name) : f.slug }));
+                          }}
+                          placeholder="Ex.: Vestido midi floral"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Endereço do produto</Label>
+                        <Input value={form.slug} onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))} />
+                        <p className="text-[0.6875rem] text-muted-foreground">Gerado pelo nome; você pode editar.</p>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Marca</Label>
+                        <Input value={form.brand} onChange={(e) => setForm((f) => ({ ...f, brand: e.target.value }))} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Categoria</Label>
+                        <select
+                          value={form.category}
+                          onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
+                          className="h-10 w-full border border-border bg-card px-3 text-sm"
+                        >
+                          <option value="roupas">Roupas</option>
+                          <option value="calcados">Calçados</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Público</Label>
+                        <select
+                          value={form.audience}
+                          onChange={(e) => setForm((f) => ({ ...f, audience: e.target.value as "feminino" | "masculino" | "infantil" | "unissex" }))}
+                          className="h-10 w-full border border-border bg-card px-3 text-sm"
+                        >
+                          <option value="feminino">Feminino</option>
+                          <option value="masculino">Masculino</option>
+                          <option value="infantil">Infantil</option>
+                          <option value="unissex">Unissex</option>
+                        </select>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="space-y-4 border-t border-border pt-5">
+                    <div>
+                      <h3 className="text-sm font-semibold">Preço e estoque</h3>
+                      <p className="mt-0.5 text-xs text-muted-foreground">Informe valores em reais e unidades disponíveis.</p>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-3">
+                      <div className="space-y-1.5">
+                        <Label>Preço (R$) *</Label>
+                        <Input type="number" min="0.01" step="0.01" value={(form.priceCents / 100).toString()} onChange={(e) => setForm((f) => ({ ...f, priceCents: Math.round(Number(e.target.value) * 100) }))} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Preço promocional anterior</Label>
+                        <Input type="number" min="0.01" step="0.01" value={form.compareAtCents ? (form.compareAtCents / 100).toString() : ""} onChange={(e) => setForm((f) => ({ ...f, compareAtCents: e.target.value ? Math.round(Number(e.target.value) * 100) : null }))} placeholder="Opcional" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Estoque *</Label>
+                        <Input type="number" min="0" step="1" value={form.stock} onChange={(e) => setForm((f) => ({ ...f, stock: Number(e.target.value) }))} />
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="space-y-4 border-t border-border pt-5">
+                    <div>
+                      <h3 className="text-sm font-semibold">Variações e descrição</h3>
+                      <p className="mt-0.5 text-xs text-muted-foreground">Ajude a cliente a encontrar a peça certa.</p>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label>Tamanhos</Label>
+                        <Input value={sizesText} onChange={(e) => setSizesText(e.target.value)} placeholder="P, M, G" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Cores</Label>
+                        <Input value={colorsText} onChange={(e) => setColorsText(e.target.value)} placeholder="Preto, off-white" />
+                      </div>
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label>Descrição</Label>
+                        <textarea value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} rows={4} placeholder="Descreva o material, o caimento e os detalhes da peça." className="w-full border border-border bg-card px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="flex flex-wrap gap-x-6 gap-y-3 border-t border-border pt-5">
+                    {[
+                      { key: "isActive" as const, label: "Ativo na loja" },
+                      { key: "isNew" as const, label: "Selo Novo" },
+                      { key: "isSale" as const, label: "Selo Promoção" },
+                    ].map((c) => (
+                      <label key={c.key} className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={form[c.key]} onChange={(e) => setForm((f) => ({ ...f, [c.key]: e.target.checked }))} className="h-4 w-4 accent-[var(--primary)]" />
+                        {c.label}
+                      </label>
+                    ))}
+                  </section>
                 </div>
-                <div className="space-y-1.5">
-                  <Label>Slug (URL)</Label>
-                  <Input value={form.slug} onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Marca</Label>
-                  <Input value={form.brand} onChange={(e) => setForm((f) => ({ ...f, brand: e.target.value }))} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Categoria</Label>
-                  <select
-                    value={form.category}
-                    onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-                    className="h-9 w-full border border-border bg-card px-3 text-sm"
+
+                <aside className="space-y-3 lg:border-l lg:border-border lg:pl-6">
+                  <div>
+                    <h3 className="text-sm font-semibold">Imagem principal *</h3>
+                    <p className="mt-0.5 text-xs text-muted-foreground">Esta é a primeira foto que aparece no catálogo.</p>
+                  </div>
+                  <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={onImageSelected} className="sr-only" aria-label="Escolher imagem do produto" />
+                  <div
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={onImageDrop}
+                    className="group relative aspect-[4/5] overflow-hidden border border-dashed border-border bg-secondary/50"
                   >
-                    <option value="roupas">Roupas</option>
-                    <option value="calcados">Calçados</option>
-                  </select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Público</Label>
-                  <select
-                    value={form.audience}
-                    onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        audience: e.target.value as "feminino" | "masculino" | "infantil" | "unissex",
-                      }))
-                    }
-                    className="h-9 w-full border border-border bg-card px-3 text-sm"
-                  >
-                    <option value="feminino">Feminino</option>
-                    <option value="masculino">Masculino</option>
-                    <option value="infantil">Infantil</option>
-                    <option value="unissex">Unissex</option>
-                  </select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Preço (R$)</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={(form.priceCents / 100).toString()}
-                    onChange={(e) => setForm((f) => ({ ...f, priceCents: Math.round(Number(e.target.value) * 100) }))}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Preço "de" (opcional)</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={form.compareAtCents ? (form.compareAtCents / 100).toString() : ""}
-                    onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        compareAtCents: e.target.value ? Math.round(Number(e.target.value) * 100) : null,
-                      }))
-                    }
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Estoque</Label>
-                  <Input
-                    type="number"
-                    value={form.stock}
-                    onChange={(e) => setForm((f) => ({ ...f, stock: Number(e.target.value) }))}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Tamanhos (separados por vírgula)</Label>
-                  <Input value={sizesText} onChange={(e) => setSizesText(e.target.value)} placeholder="P, M, G" />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Cores (separadas por vírgula)</Label>
-                  <Input value={colorsText} onChange={(e) => setColorsText(e.target.value)} placeholder="Preto, Off-white" />
-                </div>
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label>Imagem principal (URL)</Label>
-                  <Input
-                    value={form.imageUrl}
-                    onChange={(e) => setForm((f) => ({ ...f, imageUrl: e.target.value }))}
-                    placeholder="/products/arquivo.jpg"
-                  />
-                  {form.imageUrl && (
-                    <img src={form.imageUrl} alt="" className="mt-2 h-24 w-20 object-cover" />
+                    {imagePreview || form.imageUrl ? (
+                      <img src={imagePreview ?? form.imageUrl} alt="Prévia da imagem principal" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full flex-col items-center justify-center gap-3 px-5 text-center text-muted-foreground">
+                        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-background text-accent-strong">
+                          <ImagePlus className="h-7 w-7" />
+                        </span>
+                        <span className="text-sm font-medium text-foreground">Adicione uma foto do produto</span>
+                        <span className="text-xs leading-relaxed">Arraste a imagem para cá ou escolha um arquivo.</span>
+                      </div>
+                    )}
+                    {uploadingImage && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-foreground/60 text-white">
+                        <LoaderCircle className="h-7 w-7 animate-spin" />
+                        <span className="text-sm font-medium">Enviando imagem…</span>
+                      </div>
+                    )}
+                  </div>
+                  <Button type="button" variant="outline" className="w-full" onClick={() => imageInputRef.current?.click()} disabled={uploadingImage}>
+                    {uploadingImage ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                    {form.imageUrl ? "Trocar imagem" : "Escolher imagem"}
+                  </Button>
+                  <p className="text-center text-[0.6875rem] leading-relaxed text-muted-foreground">JPG, PNG, WEBP ou AVIF · até 8 MB</p>
+                  {form.imageUrl && !uploadingImage && (
+                    <p className="flex items-center justify-center gap-1.5 text-xs text-emerald-700">
+                      <Check className="h-3.5 w-3.5" /> Imagem enviada e pronta para salvar
+                    </p>
                   )}
-                </div>
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label>Descrição</Label>
-                  <textarea
-                    value={form.description}
-                    onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                    rows={4}
-                    className="w-full border border-border bg-card px-3 py-2 text-sm outline-none"
-                  />
-                </div>
+                </aside>
               </div>
-
-              <div className="flex flex-wrap gap-4 border-t border-border pt-4">
-                {[
-                  { key: "isActive" as const, label: "Ativo na loja" },
-                  { key: "isNew" as const, label: "Selo Novo" },
-                  { key: "isSale" as const, label: "Selo Promoção" },
-                ].map((c) => (
-                  <label key={c.key} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={form[c.key]}
-                      onChange={(e) => setForm((f) => ({ ...f, [c.key]: e.target.checked }))}
-                      className="h-4 w-4 accent-[var(--primary)]"
-                    />
-                    {c.label}
-                  </label>
-                ))}
-              </div>
-
-              {error && <p className="border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-border px-5 py-4">
-              <Button variant="outline" onClick={close}>Cancelar</Button>
-              <Button onClick={() => void save()} disabled={busy || !form.name || !form.imageUrl}>
-                {busy ? "Salvando…" : isNew ? "Criar produto" : "Salvar alterações"}
+            <div className="flex flex-wrap justify-end gap-2 border-t border-border px-5 py-4 sm:px-7">
+              <Button variant="outline" onClick={close} disabled={busy || uploadingImage}>Cancelar</Button>
+              <Button onClick={() => void save()} disabled={busy || uploadingImage || !form.name || !form.imageUrl || form.priceCents <= 0}>
+                {busy ? "Salvando…" : isNew ? "Adicionar produto" : "Salvar alterações"}
               </Button>
             </div>
           </div>

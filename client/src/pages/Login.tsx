@@ -72,7 +72,7 @@ export default function Login() {
       <div className="mx-auto flex w-full max-w-[560px] flex-col items-center px-5 pb-14 pt-0 sm:pb-16">
         {/* Logo solta no marfim, sem filtro: os pixels do arquivo ficam intactos. */}
         <img
-          src="/products/logo-nova.png"
+          src="/products/logo-marca.png"
           alt="CF Closet | Moda Feminina"
           className="-mt-3 w-[300px] max-w-full sm:-mt-6"
         />

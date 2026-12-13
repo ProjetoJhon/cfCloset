@@ -17,22 +17,22 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-secondary/40">
-      <header className="bg-ink text-ivory">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6">
-          <Link to="/" className="font-display text-xl tracking-tight">
-            CF <span className="text-accent-strong">Closet</span>
+      <header className="border-b border-border bg-background">
+        <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center gap-4 px-4 sm:px-6">
+          <Link to="/" className="shrink-0" aria-label="CF Closet — página inicial">
+            <img src="/products/logo-marca.png" alt="CF Closet | Moda Feminina" className="h-12 w-auto" />
           </Link>
-          <span className="border-l border-ivory/20 pl-4 text-[10px] tracking-[0.22em] text-ivory/60 uppercase">
+          <span className="border-l border-border pl-4 text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
             Painel da loja
           </span>
           <div className="ml-auto flex items-center gap-3">
-            <span className="hidden text-xs text-ivory/60 sm:block">
+            <span className="hidden text-xs text-muted-foreground sm:block">
               {user?.email} · {isMaster ? "master" : "admin"}
             </span>
-            <Link to="/" className="flex items-center gap-1.5 text-xs text-ivory/80 hover:text-accent-strong">
+            <Link to="/" className="flex items-center gap-1.5 text-xs text-foreground/80 hover:text-accent-strong">
               <Store className="h-3.5 w-3.5" /> Ver loja
             </Link>
-            <button onClick={() => void logout()} className="flex items-center gap-1.5 text-xs text-ivory/80 hover:text-accent-strong">
+            <button onClick={() => void logout()} className="flex items-center gap-1.5 text-xs text-foreground/80 hover:text-accent-strong">
               <LogOut className="h-3.5 w-3.5" /> Sair
             </button>
           </div>

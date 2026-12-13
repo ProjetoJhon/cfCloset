@@ -13,7 +13,7 @@ export function BrandMark({ className }: { className?: string }) {
     >
       <div className="bg-[#f6f6f8] p-2 sm:p-4">
         <img
-          src="/products/logo-nova.png"
+          src="/products/logo-marca.png"
           alt="CF Closet"
           className="block w-full object-contain"
         />
